@@ -358,14 +358,59 @@ def teams_page():
     return render_template("teams.html", user_name=session.get("user_name"))
 
 # ============ 6. CRUD APIs ============
+# ============ FIXED - BRANCH + LAB ============
 @app.route("/api/branches", methods=['POST'])
 def add_branch():
-    if not is_admin(): return jsonify({"success": False, "message": "Admin only"}), 403
-    data=request.get_json(); conn=get_db_connection(); cur=conn.cursor(dictionary=True)
-    cur.execute("SELECT id FROM branch WHERE branch_name=%s OR branch_code=%s", (data.get("branch_name"), data.get("branch_code")))
-    if cur.fetchone(): conn.close(); return jsonify({"success": False, "message": "Branch already exists!"}), 409
-    cur=conn.cursor(); cur.execute("INSERT INTO branch (branch_name, branch_code, description) VALUES (%s,%s,%s)", (data.get("branch_name"), data.get("branch_code"), data.get("description")))
-    conn.commit(); conn.close(); return jsonify({"success": True, "message": "Branch added!"}), 201
+    if not is_admin(): 
+        return jsonify({"success": False, "message": "Admin only"}), 403
+    try:
+        data = request.get_json() or {}
+        bname = (data.get("branch_name") or "").strip()
+        bcode = (data.get("branch_code") or "").strip()
+        if not bname:
+            return jsonify({"success": False, "message": "Branch name required!"}), 400
+        conn = get_db_connection()
+        cur = conn.cursor(dictionary=True)
+        # Ab sahi table - 'branches' - use kar rahe hain
+        cur.execute("SELECT id FROM branches WHERE branch_name=%s OR branch_code=%s", (bname, bcode))
+        if cur.fetchone():
+            conn.close()
+            return jsonify({"success": False, "message": "Branch already exists!"}), 409
+        cur = conn.cursor()
+        # description hataya - kyunki branches table me wo column nahi hai
+        cur.execute("INSERT INTO branches (branch_name, branch_code) VALUES (%s,%s)", (bname, bcode))
+        conn.commit(); conn.close()
+        return jsonify({"success": True, "message": "Branch added!"}), 201
+    except Exception as e:
+        print("ADD BRANCH ERROR:", e)
+        import traceback; traceback.print_exc()
+        return jsonify({"success": False, "message": str(e)}), 500
+
+# YE NAYA ROUTE THA HI NAHI - ISILIYE 404 AA RAHA THA
+@app.route("/api/labs/add", methods=['POST'])
+def add_lab():
+    if not is_admin():
+        return jsonify({"success": False, "message": "Admin only"}), 403
+    try:
+        data = request.get_json() or {}
+        branch_id = data.get("branch_id")
+        lab_name = (data.get("lab_name") or "").strip()
+        if not branch_id or not lab_name:
+            return jsonify({"success": False, "message": "Branch + Lab Name required!"}), 400
+        conn = get_db_connection()
+        cur = conn.cursor(dictionary=True)
+        cur.execute("SELECT id FROM labs WHERE lab_name=%s AND branch_id=%s", (lab_name, branch_id))
+        if cur.fetchone():
+            conn.close()
+            return jsonify({"success": False, "message": "Lab already exists in this branch!"}), 409
+        cur = conn.cursor()
+        cur.execute("INSERT INTO labs (branch_id, lab_name) VALUES (%s,%s)", (branch_id, lab_name))
+        conn.commit(); conn.close()
+        return jsonify({"success": True, "message": "Lab added!"}), 201
+    except Exception as e:
+        print("ADD LAB ERROR:", e)
+        import traceback; traceback.print_exc()
+        return jsonify({"success": False, "message": str(e)}), 500
 
 @app.route('/api/equipment/add', methods=['POST'])
 def add_equipment():
