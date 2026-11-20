@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ lab.lab_name }} - Equipment</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif}
+body{background:#f1f5f9;display:flex;min-height:100vh}
+.sidebar{width:260px;background:linear-gradient(180deg,#23233f,#1a1a2e);color:white;padding:20px 15px;position:fixed;height:100vh}
+.sidebar .logo{font-size:22px;font-weight:800;margin-bottom:25px}
+.sidebar a{display:flex;align-items:center;gap:12px;padding:11px 14px;color:#a0a0c0;text-decoration:none;border-radius:10px;font-size:13.5px;margin-bottom:4px}
+.sidebar a.active,.sidebar a:hover{background:#4f46e5;color:white}
+.main{margin-left:260px;flex:1;padding:0}
+.topbar{background:white;padding:18px 30px;box-shadow:0 1px 5px rgba(0,0,0,0.05)}
+.topbar h2{font-size:20px;font-weight:700}
+.content{padding:25px 30px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.eq-card{background:white;border-radius:14px;padding:0;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,0.05);border:1px solid #eef2f7;transition:0.25s;cursor:pointer;}
+.eq-card:hover{transform:translateY(-4px);box-shadow:0 10px 25px rgba(0,0,0,0.1);border-color:#4f46e5}
+.eq-card .img-box{width:100%;height:150px;background:#f8fafc;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.eq-card .img-box img{width:100%;height:100%;object-fit:cover}
+.eq-card .info{padding:16px}
+.eq-card h4{font-size:15px;font-weight:700;color:#1e293b;margin-bottom:6px}
+.status{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;margin-top:8px}
+.status.Working{background:#dcfce7;color:#16a34a} .status.Damaged{background:#fee2e2;color:#dc2626} .status.Maintenance{background:#fef3c7;color:#d97706}
+.table-box{background:white;border-radius:14px;box-shadow:0 4px 12px rgba(0,0,0,0.05);overflow:hidden;border:1px solid #eef2f7}
+.table-header{padding:16px 20px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center}
+table{width:100%;border-collapse:collapse}
+th{background:#f8fafc;padding:12px 15px;text-align:left;font-size:12px;color:#64748b;border-bottom:2px solid #e2e8f0}
+td{padding:13px 15px;font-size:13.5px;border-bottom:1px solid #f1f5f9}
+tr:hover td{background:#f8faff}
+.btn-del{background:#fee2e2;color:#dc2626;border:none;padding:6px 12px;border-radius:8px;cursor:pointer;font-size:12px}
+.modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:100;justify-content:center;align-items:center}
+.modal.active{display:flex}
+.modal-content{background:white;border-radius:16px;width:90%;max-width:440px;overflow:hidden;animation:pop 0.3s}
+@keyframes pop{from{transform:scale(0.9);opacity:0}to{transform:scale(1);opacity:1}}
+.modal-content img{width:100%;height:230px;object-fit:cover;background:#f1f5f9}
+.modal-body{padding:20px}
+.modal-close{width:100%;padding:10px;background:#1e293b;color:white;border:none;border-radius:10px;margin-top:15px;cursor:pointer}
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+    <div class="logo"><i class="fa-solid fa-flask"></i> SmartLabX</div>
+    <a href="/dashboard"><i class="fa-solid fa-table-columns"></i> Dashboard</a>
+    <a href="/branches"><i class="fa-solid fa-code-branch"></i> Branches</a>
+    <a href="/labs/{{ lab.branch_id }}"><i class="fa-solid fa-flask-vial"></i> Back to Labs</a>
+    <a href="/logout" style="margin-top:auto"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+</div>
+
+<div class="main">
+    <div class="topbar">
+        <h2><i class="fa-solid fa-microscope"></i> {{ lab.lab_name }} - Equipments</h2>
+        <p style="font-size:12px;color:#64748b;margin-top:4px">Branch ID: {{ lab.branch_id }} | Lab ID: {{ lab.id }} | Total: {{ equipments|length }}</p>
+    </div>
+    <div class="content">
+
+        {% if is_admin or is_teacher %}
+        <div class="table-box">
+            <div class="table-header">
+                <h4 style="font-size:14px"><i class="fa-solid fa-table"></i> Equipment Table (Admin/Teacher)</h4>
+                <span style="font-size:12px;color:#64748b">Total: {{ equipments|length }} rows</span>
+            </div>
+            <div style="overflow-x:auto">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Photo</th><th>ID</th><th>Name</th><th>Status</th><th>Price</th><th>Qty</th><th>Use / Details</th>{% if is_admin %}<th>Action</th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                {% for eq in equipments %}
+                    <tr>
+                        <td>
+                            {% if eq.photo %}
+                            <img src="/static/equipment/{{ eq.photo }}" style="width:50px;height:50px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0" onerror="this.src='https://via.placeholder.com/50?text=No+Img'">
+                            {% else %}
+                            <div style="width:50px;height:50px;background:#f1f5f9;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#94a3b8"><i class="fa-solid fa-image"></i></div>
+                            {% endif %}
+                        </td>
+                        <td><b>{{ eq.id }}</b></td>
+                        <td style="font-weight:600">{{ eq.equipment_name }}</td>
+                        <td><span class="status {{ eq.status }}">{{ eq.status }}</span></td>
+                        <td>₹{{ eq.current_price }}</td>
+                        <td>{{ eq.quantity if eq.quantity else 1 }}</td>
+                        <td style="max-width:200px;color:#475569">{{ eq.description if eq.description else 'Lab experiment purpose' }}</td>
+                        {% if is_admin %}
+                        <td><button class="btn-del" onclick="deleteEq({{ eq.id }})"><i class="fa-solid fa-trash"></i></button></td>
+                        {% endif %}
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+
+        {% else %}
+        <!-- STUDENT VIEW - CARDS WITH PHOTO - TAP TO DETAIL -->
+        <h3 style="font-size:16px;margin-bottom:15px"><i class="fa-solid fa-hand-pointer"></i> Lab Equipments - Tap any card to see photo & full details</h3>
+        <div class="grid">
+            {% for eq in equipments %}
+            <div class="eq-card" data-index="{{ loop.index0 }}">
+                <div class="img-box">
+                    {% if eq.photo %}
+                    <img src="/static/equipment/{{ eq.photo }}" alt="{{ eq.equipment_name }}">
+                    {% else %}
+                    <i class="fa-solid fa-microchip" style="font-size:30px;color:#cbd5e1"></i>
+                    {% endif %}
+                </div>
+                <div class="info">
+                    <h4>{{ eq.equipment_name }}</h4>
+                    <p style="font-size:12px;color:#64748b">Click to view detail →</p>
+                    <span class="status {{ eq.status }}">{{ eq.status }}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+    </div>
+</div>
+
+<!-- STUDENT DETAIL MODAL WITH PHOTO -->
+<div class="modal" id="detailModal">
+    <div class="modal-content">
+        <img id="mPhoto" src="" alt="equipment">
+        <div class="modal-body">
+            <div style="display:flex;justify-content:space-between;align-items:center"><h3 id="mTitle"></h3><span onclick="closeDetail()" style="cursor:pointer;font-size:20px">✕</span></div>
+            <p style="margin-top:10px"><b>Status:</b> <span id="mStatus"></span> | <b>Qty:</b> <span id="mQty"></span></p>
+            <p style="margin-top:10px"><b>Use / Details:</b></p>
+            <p id="mDesc" style="background:#f8fafc;padding:12px;border-radius:10px;font-size:13px;color:#475569;line-height:1.6;margin-top:6px"></p>
+            <button class="modal-close" onclick="closeDetail()">Close</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// FIX: Use JSON instead of inline strings - ab quote se nahi tootega
+const equipments = {{ equipments|tojson }};
+
+document.querySelectorAll('.eq-card').forEach(card => {
+  card.addEventListener('click', () => {
+    const idx = card.getAttribute('data-index');
+    const eq = equipments[idx];
+    openDetail(eq);
+  });
+});
+
+function openDetail(eq){
+    document.getElementById('mTitle').innerText = eq.equipment_name;
+    document.getElementById('mDesc').innerText = eq.description || 'This equipment is used for lab experiments.';
+    document.getElementById('mStatus').innerText = eq.status;
+    document.getElementById('mQty').innerText = eq.quantity || 1;
+    const photoEl = document.getElementById('mPhoto');
+    if(eq.photo){
+        photoEl.src = '/static/equipment/' + eq.photo;
+        photoEl.style.display='block';
+    } else {
+        photoEl.src = 'https://via.placeholder.com/440x230?text=' + encodeURIComponent(eq.equipment_name);
+    }
+    document.getElementById('detailModal').classList.add('active');
+}
+function closeDetail(){document.getElementById('detailModal').classList.remove('active');}
+function deleteEq(id){
+    if(!confirm('Delete this equipment?')) return;
+    fetch('/api/equipment/delete/'+id, {method:'DELETE'}).then(r=>r.json()).then(d=>{ alert(d.message); location.reload(); });
+}
+document.getElementById('detailModal').addEventListener('click', (e)=>{ if(e.target.id==='detailModal') closeDetail(); });
+</script>
+
+</body>
+</html>

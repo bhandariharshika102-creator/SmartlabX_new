@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero text-center">
+<div class="container">
+<h1 class="display-3 fw-bold">Welcome to SmartLabX</h1>
+<p class="lead">Smart Lab Management + CodeCollab + Branch-wise Access</p>
+<a href="/register" class="btn btn-light btn-lg">Get Started</a>
+</div>
+</section>
+<div class="container py-5">
+<div class="row g-3 text-center">
+<div class="col-md-4"><div class="card feature-card p-4"><i class="fa fa-flask fa-3x text-primary"></i><h5>Branch Equipments</h5><p>Student ko keval apni branch ke equipments dikhenge</p></div></div>
+<div class="col-md-4"><div class="card feature-card p-4"><i class="fa fa-tasks fa-3x text-success"></i><h5>Real-time Assignment</h5><p>Teacher create kare, Student submit kare realtime</p></div></div>
+<div class="col-md-4"><div class="card feature-card p-4"><i class="fa fa-code fa-3x text-warning"></i><h5>CodeCollab</h5><p>Live coding environment</p></div></div>
+</div>
+</div>
+{% endblock %}

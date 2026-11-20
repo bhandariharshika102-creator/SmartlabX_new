@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login - SmartLabX</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif}
+body{height:100vh;overflow:hidden;background:#000}
+
+/* --- BACKGROUND SLIDESHOW - PRO --- */
+.bg-slideshow{position:fixed;top:0;left:0;width:100%;height:100%;z-index:1;overflow:hidden}
+.bg-slide{
+    position:absolute;top:0;left:0;width:100%;height:100%;
+    background-size:cover;background-position:center;
+    opacity:0;
+    filter: brightness(0.55) contrast(1.1); /* kam brightness */
+    animation: proSlide 12s infinite; /* 2 photo + repeat 1st */
+    transform:scale(1);
+}
+.bg-slide:nth-child(1){animation-delay:0s}
+.bg-slide:nth-child(2){animation-delay:6s}
+.bg-slide:nth-child(3){animation-delay:12s}
+
+@keyframes proSlide{
+    0%{opacity:0; transform:scale(1) }
+    8%{opacity:1; transform:scale(1.05)} /* zoom in */
+    25%{opacity:1; transform:scale(1.12); filter: brightness(0.45) } /* dark hote hue zoom */
+    45%{opacity:1; transform:scale(1.15); filter: brightness(0.35) } /* aur dark */
+    50%{opacity:0; transform:scale(1.18)}
+    100%{opacity:0}
+}
+
+.overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.65));z-index:2}
+
+/* --- LOGIN CARD --- */
+.auth-container{position:relative;z-index:3;display:flex;justify-content:center;align-items:center;height:100vh;padding:20px}
+.auth-card{
+    background:rgba(255,255,255,0.92);
+    backdrop-filter: blur(20px);
+    padding:40px 35px;border-radius:22px;width:100%;max-width:410px;
+    box-shadow:0 25px 80px rgba(0,0,0,0.5);
+    border:1px solid rgba(255,255,255,0.3);
+    animation: cardIn 0.8s ease;
+}
+@keyframes cardIn{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+
+.logo{font-size:30px;font-weight:800;color:#4f46e5;text-align:center;margin-bottom:6px;letter-spacing:-1px}
+.sub-title{text-align:center;color:#64748b;font-size:14px;margin-bottom:25px}
+
+.input-box{position:relative;margin-bottom:16px}
+.input-box input{
+    width:100%;padding:14px 45px 14px 16px;
+    border:1.8px solid #e2e8f0;border-radius:12px;
+    font-size:14.5px;outline:none;transition:0.25s;background:white;
+}
+.input-box input:focus{border-color:#4f46e5;box-shadow:0 0 0 4px rgba(79,70,229,0.1)}
+.input-box i.icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#94a3b8;display:none}
+.eye-btn{
+    position:absolute;right:12px;top:50%;transform:translateY(-50%);
+    background:none;border:none;cursor:pointer;color:#64748b;font-size:16px;padding:5px;
+}
+.eye-btn:hover{color:#4f46e5}
+
+.btn-login{
+    width:100%;padding:14px;background:linear-gradient(135deg,#4f46e5,#7c3aed);
+    color:white;border:none;border-radius:12px;font-weight:700;font-size:15px;
+    cursor:pointer;margin-top:8px;transition:0.25s;letter-spacing:0.3px;
+}
+.btn-login:hover{transform:translateY(-2px);box-shadow:0 12px 25px rgba(79,70,229,0.35)}
+.btn-login:active{transform:translateY(0)}
+
+.msg{margin-top:16px;padding:11px;border-radius:10px;text-align:center;font-size:13.5px;display:none}
+.msg.error{display:block;background:#fef2f2;color:#dc2626;border:1px solid #fecaca}
+.msg.success{display:block;background:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0}
+.msg.info{display:block;background:#eff6ff;color:#2563eb}
+
+.bottom-links{text-align:center;margin-top:22px;font-size:13.5px;color:#64748b}
+.bottom-links a{color:#4f46e5;font-weight:600;text-decoration:none}
+.bottom-links a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+
+<!-- ===== AAPKI PHOTOS YAHAN LAGAO =====
+     Naye laptop me:
+     1. static/images folder banao
+     2. Apni 3 photos ka naam: lab1.jpg, lab2.jpg, lab3.jpg rakho
+     3. Neeche url ko /static/images/lab1.jpg se replace kar do
+-->
+<div class="bg-slideshow">
+  <div class="bg-slide" style="background-image:url('/static/images/lab1.jpg'), url('static/images/lab1.jpeg')"></div>
+  <div class="bg-slide" style="background-image:url('/static/images/lab2.jpg'), url('static/images/lab2.jpeg')"></div>
+  <div class="bg-slide" style="background-image:url('/static/images/lab1.jpg'), url('https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=1920&q=80')"></div>
+</div>
+<div class="overlay"></div>
+
+<div class="auth-container">
+  <div class="auth-card">
+    <div class="logo">🔬 SmartLabX</div>
+    <p class="sub-title">Welcome back! Login to your lab</p>
+
+    <form id="loginForm">
+      <div class="input-box">
+        <input type="email" id="email" placeholder="Email Address" required>
+      </div>
+
+      <div class="input-box">
+        <input type="password" id="password" placeholder="Password" required>
+        <button type="button" class="eye-btn" id="toggleEye"><i class="fa-regular fa-eye"></i></button>
+      </div>
+
+      <button type="submit" class="btn-login">Login Securely</button>
+    </form>
+
+    <div id="msg" class="msg"></div>
+
+    <div class="bottom-links">
+      <a href="/forgot-password">Forgot Password?</a><br><br>
+      Don't have account? <a href="/register">Create Account</a>
+    </div>
+  </div>
+</div>
+
+<script>
+// Eye icon toggle
+const eyeBtn = document.getElementById('toggleEye');
+const passInput = document.getElementById('password');
+eyeBtn.addEventListener('click', ()=>{
+  const type = passInput.type === 'password' ? 'text' : 'password';
+  passInput.type = type;
+  eyeBtn.innerHTML = type === 'password' ? '<i class="fa-regular fa-eye"></i>' : '<i class="fa-regular fa-eye-slash"></i>';
+});
+
+// Login API
+document.getElementById('loginForm').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const msg = document.getElementById('msg');
+  msg.innerText='Logging in...'; msg.className='msg info'; msg.style.display='block';
+  try{
+    const res = await fetch('/api/login',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({email:document.getElementById('email').value, password:passInput.value})
+    });
+    const data = await res.json();
+    if(data.success){
+      msg.innerText='✅ Login success! Redirecting...'; msg.className='msg success';
+      setTimeout(()=>window.location.href=data.redirect || '/dashboard', 800);
+    }else{
+      msg.innerText='❌ '+data.message; msg.className='msg error';
+    }
+  }catch(err){
+    msg.innerText='❌ Server not running. Check terminal.'; msg.className='msg error';
+  }
+});
+</script>
+</body>
+</html>

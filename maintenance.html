@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maintenance - SmartLabX</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif}
+body{background:#f5f7fb;display:flex;min-height:100vh}
+.sidebar{width:250px;background:linear-gradient(180deg,#2d2b6a,#1e1c4a);color:white;padding:18px 14px;position:fixed;height:100vh;overflow-y:auto}
+.sidebar .logo{font-size:20px;font-weight:800;margin-bottom:20px;display:flex;gap:8px;align-items:center}
+.sidebar .label{font-size:10px;color:#8b8bb5;letter-spacing:1px;margin:16px 0 6px 10px}
+.sidebar a{display:flex;align-items:center;gap:10px;padding:10px 12px;color:#a0a0c8;text-decoration:none;border-radius:8px;font-size:13px;margin-bottom:3px}
+.sidebar a.active,.sidebar a:hover{background:#4f46e5;color:white}
+.main{margin-left:250px;flex:1;padding:0}
+.topbar{background:white;padding:12px 25px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 1px 4px rgba(0,0,0,0.06)}
+.content{padding:22px 26px}
+
+.banner{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:white;padding:20px 24px;border-radius:12px;margin-bottom:18px}
+.banner h3{font-size:15px;margin-bottom:4px}
+.banner p{font-size:12px;opacity:0.9}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.stat{background:white;padding:16px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,0.04);border:1px solid #eef2f7;display:flex;justify-content:space-between;align-items:center}
+.stat .num{font-size:20px;font-weight:800;color:#1e293b}
+.stat .lbl{font-size:11px;color:#64748b;margin-top:2px}
+.stat .ico{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px}
+
+.form-box{background:white;padding:20px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,0.04);border:1px solid #eef2f7}
+.form-box h4{font-size:13px;font-weight:700;margin-bottom:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.input{margin-bottom:12px}
+.input label{font-size:11.5px;font-weight:600;color:#334155;margin-bottom:5px;display:block}
+.input input,.input select,.input textarea{width:100%;padding:9px 11px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:12.5px;outline:none}
+.input input:focus,.input select:focus,.input textarea:focus{border-color:#4f46e5}
+.btn-submit{width:100%;padding:11px;background:#4f46e5;color:white;border:none;border-radius:8px;font-weight:600;cursor:pointer;margin-top:8px}
+.btn-submit:hover{background:#4338ca}
+</style>
+</head>
+<body>
+<div class="sidebar">
+    <div class="logo"><i class="fa-solid fa-flask"></i> SmartLabX</div>
+    <div class="label">MAIN MENU</div>
+    <a href="/dashboard"><i class="fa-solid fa-table-columns"></i> Dashboard</a>
+    <a href="/branches"><i class="fa-solid fa-code-branch"></i> Branches</a>
+    <a href="/labs"><i class="fa-solid fa-flask-vial"></i> Laboratories</a>
+    <a href="/maintenance" class="active"><i class="fa-solid fa-screwdriver-wrench"></i> Maintenance</a>
+    <a href="/complaints"><i class="fa-solid fa-bullhorn"></i> Complaints</a>
+    <a href="/codecollab"><i class="fa-solid fa-code"></i> CodeCollab</a>
+    <div class="label">ACCOUNT</div>
+    <a href="/logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+</div>
+
+<div class="main">
+    <div class="topbar">
+        <div><b>Maintenance</b> <span style="font-size:11px;color:#64748b">Keep Your Laboratories Running Smoothly</span></div>
+        <div style="font-size:12px;background:#eef2ff;padding:6px 12px;border-radius:20px;color:#4f46e5">Welcome, {{ user_name }}</div>
+    </div>
+    <div class="content">
+        <div class="banner">
+            <h3>Keep Your Laboratories Running Smoothly</h3>
+            <p>Report equipment issues, identify urgent repairs, and track maintenance work for your college laboratories.</p>
+        </div>
+
+        <div class="stats">
+            <div class="stat"><div><div class="num">0</div><div class="lbl">TOTAL REQUESTS</div></div><div class="ico" style="background:#eef2ff;color:#4f46e5"><i class="fa-solid fa-list"></i></div></div>
+            <div class="stat"><div><div class="num">0</div><div class="lbl">PENDING</div></div><div class="ico" style="background:#fef3c7;color:#d97706"><i class="fa-solid fa-clock"></i></div></div>
+            <div class="stat"><div><div class="num">0</div><div class="lbl">IN PROGRESS</div></div><div class="ico" style="background:#dbeafe;color:#2563eb"><i class="fa-solid fa-gear"></i></div></div>
+            <div class="stat"><div><div class="num">0</div><div class="lbl">COMPLETED</div></div><div class="ico" style="background:#dcfce7;color:#16a34a"><i class="fa-solid fa-check"></i></div></div>
+        </div>
+
+        <div class="form-box">
+            <h4>+ Create Maintenance Request</h4>
+            <p style="font-size:11px;color:#64748b;margin-bottom:14px">Enter the equipment details and describe the issue</p>
+            <form id="mainForm">
+                <div class="grid2">
+                    <div class="input"><label>Equipment Name *</label><input id="eqName" placeholder="e.g. Desktop Computer" required></div>
+                    <div class="input"><label>Laboratory Name *</label><input id="labName" placeholder="e.g. Computer Lab" required></div>
+                </div>
+                <div class="grid2">
+                    <div class="input"><label>Priority *</label><select id="priority"><option>Select priority</option><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select></div>
+                    <div class="input"><label>Issue Type *</label><select id="issueType"><option>Select issue type</option><option>Hardware Failure</option><option>Software Issue</option><option>Network</option><option>Power</option></select></div>
+                </div>
+                <div class="input"><label>Problem Description *</label><textarea id="desc" rows="3" placeholder="Describe the equipment problem..." required></textarea></div>
+                <button type="submit" class="btn-submit">Submit Maintenance Request</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('mainForm').addEventListener('submit', function(e){
+ e.preventDefault();
+ alert('Maintenance Request Submitted Successfully!\n\nEquipment: '+document.getElementById('eqName').value+'\nLab: '+document.getElementById('labName').value);
+ this.reset();
+});
+</script>
+</body>
+</html>

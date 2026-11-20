@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Complaints Management - SmartLabX</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif}
+body{background:#f5f7fb;display:flex;min-height:100vh}
+.sidebar{width:250px;background:linear-gradient(180deg,#2d2b6a,#1e1c4a);color:white;padding:18px 14px;position:fixed;height:100vh}
+.sidebar .logo{font-size:20px;font-weight:800;margin-bottom:20px}
+.sidebar .label{font-size:10px;color:#8b8bb5;letter-spacing:1px;margin:16px 0 6px 10px}
+.sidebar a{display:flex;align-items:center;gap:10px;padding:10px 12px;color:#a0a0c8;text-decoration:none;border-radius:8px;font-size:13px;margin-bottom:3px}
+.sidebar a.active,.sidebar a:hover{background:#4f46e5;color:white}
+.main{margin-left:250px;flex:1}
+.topbar{background:white;padding:12px 25px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 1px 4px rgba(0,0,0,0.06)}
+.content{padding:22px 26px}
+.yellow-bar{background:#fef9c3;padding:10px 14px;border-radius:8px;font-size:11px;color:#854d0e;margin-bottom:14px;border:1px solid #fde68a}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.stat{background:white;padding:14px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,0.04);border:1px solid #eef2f7}
+.stat .num{font-size:20px;font-weight:800}
+.stat .lbl{font-size:11px;color:#64748b}
+.split{display:grid;grid-template-columns:380px 1fr;gap:16px}
+.box{background:white;padding:18px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,0.04);border:1px solid #eef2f7}
+.box h4{font-size:13px;font-weight:700;margin-bottom:12px}
+.input{margin-bottom:10px}
+.input label{font-size:11.5px;font-weight:600;color:#334155;display:block;margin-bottom:4px}
+.input input,.input select,.input textarea{width:100%;padding:8px 10px;border:1.5px solid #e2e8f0;border-radius:7px;font-size:12px;outline:none}
+.input input:focus{border-color:#4f46e5}
+.btn{width:100%;padding:10px;background:#4f46e5;color:white;border:none;border-radius:8px;font-weight:600;cursor:pointer}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th{font-size:11px;color:#64748b;text-align:left;padding:8px;border-bottom:1.5px solid #e2e8f0}
+td{font-size:12px;padding:10px;border-bottom:1px solid #f1f5f9}
+.search{width:100%;padding:8px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;margin-bottom:10px}
+</style>
+</head>
+<body>
+<div class="sidebar">
+    <div class="logo"><i class="fa-solid fa-flask"></i> SmartLabX</div>
+    <div class="label">MAIN MENU</div>
+    <a href="/dashboard"><i class="fa-solid fa-table-columns"></i> Dashboard</a>
+    <a href="/branches"><i class="fa-solid fa-code-branch"></i> Branches</a>
+    <a href="/labs"><i class="fa-solid fa-flask-vial"></i> Laboratories</a>
+    <a href="/maintenance"><i class="fa-solid fa-screwdriver-wrench"></i> Maintenance</a>
+    <a href="/complaints" class="active"><i class="fa-solid fa-bullhorn"></i> Complaints</a>
+    <a href="/codecollab"><i class="fa-solid fa-code"></i> CodeCollab</a>
+    <div class="label">ACCOUNT</div>
+    <a href="/logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+</div>
+
+<div class="main">
+    <div class="topbar">
+        <div><b>Complaints Management</b><div style="font-size:11px;color:#64748b">Report and track laboratory problems.</div></div>
+        <div style="font-size:11px;background:#eef2ff;padding:6px 12px;border-radius:20px;color:#4f46e5">Welcome, {{ user_name }}</div>
+    </div>
+    <div class="content">
+        <div class="yellow-bar">NOTE: THIS SECTION IS FOR REPORTING ISSUES. PLEASE DESCRIBE WITH HONESTY. YOUR COMPLAINTS WILL BE HANDLED WITH PRIORITY. THANK YOU FOR COOPERATION.</div>
+        
+        <div class="stats">
+            <div class="stat"><div class="num">0</div><div class="lbl">Total Complaints</div></div>
+            <div class="stat"><div class="num">0</div><div class="lbl">Pending</div></div>
+            <div class="stat"><div class="num">0</div><div class="lbl">In Progress</div></div>
+            <div class="stat"><div class="num">0</div><div class="lbl">Resolved</div></div>
+        </div>
+
+        <div class="split">
+            <div class="box">
+                <h4>Submit a Complaint</h4>
+                <form id="compForm">
+                    <div class="input"><label>Laboratory Name</label><input id="lab" placeholder="e.g. Computer Lab" required></div>
+                    <div class="input"><label>Equipment Name</label><input id="eq" placeholder="e.g. Desktop Computer" required></div>
+                    <div class="input"><label>Complaint Type</label><select id="type"><option>Select complaint type</option><option>Equipment Not Working</option><option>Lab Cleanliness</option><option>Staff Issue</option><option>Other</option></select></div>
+                    <div class="input"><label>Priority</label><select id="prio"><option>Medium</option><option>Low</option><option>High</option></select></div>
+                    <div class="input"><label>Complaint Description</label><textarea id="desc" rows="3" placeholder="Describe issue..." required></textarea></div>
+                    <button class="btn">Submit Complaint</button>
+                </form>
+            </div>
+
+            <div class="box">
+                <h4>Complaint Records</h4>
+                <input class="search" placeholder="Search complaints...">
+                <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><select style="font-size:11px;padding:5px;border-radius:6px;border:1px solid #e2e8f0"><option>All Status</option><option>Pending</option><option>Resolved</option></select></div>
+                <table>
+                    <tr><th>ID</th><th>Laboratory</th><th>Equipment</th><th>Issue</th><th>Priority</th><th>Status</th></tr>
+                    <tr><td colspan="6" style="text-align:center;padding:25px;color:#94a3b8;font-size:12px">No complaints recorded yet</td></tr>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('compForm').addEventListener('submit', function(e){
+ e.preventDefault();
+ alert('Complaint Submitted!\nLab: '+document.getElementById('lab').value);
+ this.reset();
+});
+</script>
+</body>
+</html>

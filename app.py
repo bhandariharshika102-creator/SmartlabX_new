@@ -1,0 +1,511 @@
+import os
+import pymysql
+import cloudinary
+
+def get_db():
+    return pymysql.connect(
+        host=os.environ.get("TIDB_HOST"),
+        user=os.environ.get("TIDB_USER"),
+        password=os.environ.get("TIDB_PASSWORD"),
+        database=os.environ.get("TIDB_DB"),
+        port=4000,
+        ssl={"ssl": True},
+        cursorclass=pymysql.cursors.DictCursor
+    )
+
+cloudinary.config(
+    cloud_name=os.environ.get("CLOUD_NAME"),
+    api_key=os.environ.get("CLOUD_API_KEY"),
+    api_secret=os.environ.get("CLOUD_API_SECRET")
+)
+import os, secrets, hashlib, subprocess, tempfile
+from datetime import datetime, timedelta
+from flask import Flask, jsonify, render_template, request, session, redirect, url_for, flash
+from database import get_db_connection
+from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.utils import secure_filename
+
+app = Flask(__name__)
+app.secret_key = "smartlabx-final-pro-2026-complete"
+
+# ============ GLOBAL IoT DATA - TOP PE ZAROORI HAI ============
+latest_iot_data = {"temperature": 28.5, "humidity": 65.0, "lab_id": 1, "updated_at": str(datetime.now())}
+
+# ============ HELPERS ============
+def login_required(): return "user_id" in session
+def is_admin(): return str(session.get("user_role","")).lower() == "admin" or str(session.get("role","")).lower() == "admin"
+def is_teacher(): return str(session.get("user_role","")).lower() == "teacher"
+def is_student(): return str(session.get("user_role","")).lower() == "student"
+
+def ensure_tables():
+    conn = get_db_connection()
+    if not conn: return
+    try:
+        cur = conn.cursor()
+        cur.execute("""CREATE TABLE IF NOT EXISTS teacher_lab_assignments (
+            id INT AUTO_INCREMENT PRIMARY KEY, teacher_id INT, lab_id INT, assigned_by INT,
+            assigned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_teacher_lab (teacher_id, lab_id))""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS teacher_branch_assignments (
+            id INT AUTO_INCREMENT PRIMARY KEY, teacher_id INT, branch_id INT, assigned_by INT,
+            assigned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_teacher_branch (teacher_id, branch_id))""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS password_reset_tokens (
+            id INT AUTO_INCREMENT PRIMARY KEY, user_id INT, token_hash VARCHAR(255),
+            expires_at DATETIME, used TINYINT DEFAULT 0)""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS lab_registrations (
+            id INT AUTO_INCREMENT PRIMARY KEY, user_id INT, lab_id INT, purpose TEXT,
+            status VARCHAR(20) DEFAULT 'pending', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS assignments (
+            id INT AUTO_INCREMENT PRIMARY KEY, title VARCHAR(255) NOT NULL, subject VARCHAR(100),
+            description TEXT, due_date DATE, branch_id VARCHAR(50), lab_id INT,
+            created_by INT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS assignment_submissions (
+            id INT AUTO_INCREMENT PRIMARY KEY, assignment_id INT, student_id INT,
+            file_name VARCHAR(255), file_path VARCHAR(255), status VARCHAR(20) DEFAULT 'submitted',
+            submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+        try: cur.execute("ALTER TABLE equipment ADD COLUMN photo VARCHAR(255) NULL")
+        except: pass
+        conn.commit()
+    except Exception as e: print("Table error:", e)
+    finally:
+        try: conn.close()
+        except: pass
+ensure_tables()
+
+# ============ 1. HOME / LOGIN / REGISTER / LOGOUT / FORGOT ============
+@app.route("/")
+def home():
+    if login_required(): return redirect(url_for("dashboard_page"))
+    return render_template("index.html")
+
+@app.route("/login")
+def login_page():
+    if login_required(): return redirect(url_for("dashboard_page"))
+    return render_template("login.html")
+
+@app.route("/register")
+@app.route("/registration.html")
+def register_page():
+    if login_required(): return redirect(url_for("dashboard_page"))
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+    branches = []
+    try: cur.execute("SELECT id, branch_name, branch_code FROM branch ORDER BY branch_name"); branches = cur.fetchall()
+    except:
+        try: cur.execute("SELECT id, branch_name, branch_code FROM branches ORDER BY branch_name"); branches = cur.fetchall()
+        except: branches = []
+    conn.close()
+    return render_template("register.html", branches=branches)
+
+@app.route("/logout")
+def logout(): session.clear(); return redirect(url_for("login_page"))
+
+@app.route("/forgot-password")
+def forgot_password_page(): return render_template("forgot_password.html")
+
+@app.route("/reset-password/<token>")
+def reset_password_page(token): return render_template("reset_password.html", token=token)
+
+# ============ AUTH APIs ============
+@app.route("/api/test")
+def test_api(): return jsonify({"success": True, "message": "SmartLabX Backend Running!"})
+
+@app.route('/api/register', methods=['POST'])
+def register_api():
+    data = request.get_json()
+    name = data.get('name'); email = data.get('email','').strip().lower()
+    password = data.get('password'); role = data.get('role','student').lower()
+    branch_id = data.get('branch_id')
+    if not name or not email or not password: return jsonify({"success": False, "message": "All fields required"}), 400
+    if role == 'student' and not branch_id: return jsonify({"success": False, "message": "Branch mandatory for student!"}), 400
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    cur.execute("SELECT id FROM user WHERE LOWER(email)=%s", (email,))
+    if cur.fetchone(): conn.close(); return jsonify({"success": False, "message": "User already exists!"}), 400
+    cur = conn.cursor()
+    cur.execute("INSERT INTO user (name, email, password, role, branch_id) VALUES (%s,%s,%s,%s,%s)",
+                (name, email, generate_password_hash(password), role, branch_id if branch_id else None))
+    conn.commit(); conn.close()
+    return jsonify({"success": True, "message": "Account created! Please login", "redirect": "/login"})
+
+@app.route("/api/login", methods=['POST'])
+def login_api():
+    data = request.get_json(); email = data.get("email","").strip().lower(); password = data.get("password","")
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    cur.execute("SELECT * FROM user WHERE LOWER(email)=%s", (email,)); user = cur.fetchone(); conn.close()
+    if not user: return jsonify({"success": False, "message": "Invalid email"}), 401
+    valid = False
+    try: valid = check_password_hash(user.get("password",""), password)
+    except: valid = False
+    if not valid: valid = (user.get("password") == password)
+    if not valid: return jsonify({"success": False, "message": "Invalid password"}), 401
+    session.clear()
+    session["user_id"]=user["id"]; session["user_name"]=user["name"]
+    session["user_role"]=str(user["role"]).lower(); session["role"]=str(user["role"]).lower()
+    session["branch_id"]=user.get("branch_id")
+    return jsonify({"success": True, "message": "Login success", "redirect": url_for("dashboard_page")})
+
+@app.route("/api/forgot-password", methods=['POST'])
+def forgot_password_api():
+    data = request.get_json(); email = data.get("email","").strip().lower()
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    cur.execute("SELECT id FROM user WHERE LOWER(email)=%s", (email,)); user = cur.fetchone()
+    if user:
+        token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        expires = datetime.now() + timedelta(minutes=15)
+        cur.execute("DELETE FROM password_reset_tokens WHERE user_id=%s", (user["id"],))
+        cur.execute("INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (%s,%s,%s)", (user["id"], token_hash, expires))
+        reset_link = url_for("reset_password_page", token=token, _external=True)
+        print(f"\n=== PASSWORD RESET LINK for {email} ===\n{reset_link}\n")
+        conn.commit()
+    conn.close()
+    return jsonify({"success": True, "message": "If email exists, reset link printed in terminal"})
+
+@app.route("/api/reset-password", methods=['POST'])
+def reset_password_api():
+    data = request.get_json(); token = data.get("token",""); new_pass = data.get("password","")
+    if not token or not new_pass: return jsonify({"success": False, "message": "Token & password required"}), 400
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    cur.execute("SELECT id, user_id FROM password_reset_tokens WHERE token_hash=%s AND used=0 AND expires_at > NOW()", (token_hash,))
+    rec = cur.fetchone()
+    if not rec: conn.close(); return jsonify({"success": False, "message": "Invalid or expired link"}), 400
+    cur.execute("UPDATE user SET password=%s WHERE id=%s", (generate_password_hash(new_pass), rec["user_id"]))
+    cur.execute("UPDATE password_reset_tokens SET used=1 WHERE user_id=%s", (rec["user_id"],))
+    conn.commit(); conn.close()
+    return jsonify({"success": True, "message": "Password changed! Login now", "redirect": "/login"})
+
+# ============ 2. DASHBOARDS ============
+@app.route("/dashboard")
+def dashboard_page():
+    if not login_required(): return redirect(url_for("login_page"))
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    try: cur.execute("SELECT COUNT(*) as c FROM labs"); tl = cur.fetchone()["c"]
+    except: tl = 0
+    try: cur.execute("SELECT COUNT(*) as c FROM equipment"); te = cur.fetchone()["c"]
+    except: te = 0
+    try: cur.execute("SELECT COUNT(*) as c FROM branch"); tb = cur.fetchone()["c"]
+    except:
+        try: cur.execute("SELECT COUNT(*) as c FROM branches"); tb = cur.fetchone()["c"]
+        except: tb = 0
+    conn.close()
+    return render_template("dashboard.html", user_name=session.get("user_name"), is_admin=is_admin(), is_teacher=is_teacher(), is_student=is_student(), total_labs=tl, total_equipment=te, total_branches=tb)
+
+@app.route("/admin-panel")
+@app.route("/admin")
+@app.route("/admin-dashboard")
+def admin_panel_page():
+    if not login_required() or not is_admin(): return "Admin access only", 403
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    try: cur.execute("SELECT * FROM branch ORDER BY id"); branches = cur.fetchall()
+    except: branches = []
+    try: cur.execute("SELECT * FROM labs ORDER BY id DESC"); labs = cur.fetchall()
+    except: labs = []
+    try: cur.execute("SELECT id, name, email, branch_id FROM user WHERE role='teacher' ORDER BY id DESC"); teachers = cur.fetchall()
+    except: teachers = []
+    conn.close()
+    return render_template("admin_panel.html", branches=branches, labs=labs, teachers=teachers, user_name=session.get("user_name"))
+
+@app.route("/teacher-dashboard")
+def teacher_dashboard_page():
+    if not login_required(): return redirect(url_for("login_page"))
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    cur.execute("SELECT l.* FROM labs l JOIN teacher_lab_assignments tla ON l.id=tla.lab_id WHERE tla.teacher_id=%s", (session.get('user_id'),))
+    labs_lab = cur.fetchall()
+    cur.execute("SELECT l.* FROM labs l JOIN teacher_branch_assignments tba ON l.branch_id=tba.branch_id WHERE tba.teacher_id=%s", (session.get('user_id'),))
+    labs_branch = cur.fetchall()
+    conn.close()
+    all_labs = {l['id']: l for l in labs_lab + labs_branch}.values()
+    return render_template("teacher_dashboard.html", user_name=session.get("user_name"), assigned_labs=list(all_labs))
+
+@app.route("/student-dashboard")
+def student_dashboard_page():
+    if not login_required(): return redirect(url_for("login_page"))
+    return render_template("student_dashboard.html", user_name=session.get("user_name"), branch_id=session.get('branch_id'))
+
+# ============ 3. BRANCH / LABS / ALL LABS / EQUIPMENT ============
+@app.route("/branches")
+def branches_page():
+    if not login_required(): return redirect(url_for("login_page"))
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    try:
+        cur.execute("SELECT b.*, (SELECT COUNT(*) FROM labs l WHERE l.branch_id=b.id) as lab_count FROM branch b ORDER BY b.id")
+        branches = cur.fetchall()
+    except: branches = []
+    conn.close()
+    return render_template("branches.html", branches=branches, user_name=session.get("user_name"), is_admin=is_admin(), is_student=is_student())
+
+@app.route("/all-labs")
+def labs_home():
+    if not login_required(): return redirect(url_for("login_page"))
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    try: cur.execute("SELECT * FROM labs ORDER BY id DESC"); labs = cur.fetchall()
+    except: labs = []
+    conn.close()
+    return render_template("all_labs.html", labs=labs, user_name=session.get("user_name"))
+
+@app.route("/labs")
+@app.route("/labs/<branch_id>")
+def labs(branch_id=None):
+    if not login_required():
+        return redirect(url_for("login_page"))
+    role = session.get('role') or session.get('user_role')
+    user_branch = session.get('branch_id')
+    user_branch_id = str(user_branch) if user_branch else ""
+    demo_labs = {
+        "9": [{"id":1,"lab_name":"Physics Lab","branch_name":"Basic Science","branch_id":"9"}],
+        "ALL": [{"id":1,"lab_name":"Physics Lab","branch_name":"Basic Science","branch_id":"9"}]
+    }
+    if role == 'student':
+        if not branch_id:
+            branch_id = user_branch_id
+        if str(branch_id) != user_branch_id:
+            return f"<h3>Access Denied</h3><a href='/labs/{user_branch}'>Go to My Branch</a>", 403
+    labs_list = []
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(dictionary=True)
+        if branch_id:
+            cur.execute("SELECT * FROM labs WHERE branch_id = %s", (branch_id,))
+            labs_list = cur.fetchall()
+        else:
+            cur.execute("SELECT * FROM labs")
+            labs_list = cur.fetchall()
+        conn.close()
+    except:
+        pass
+    if not labs_list:
+        labs_list = demo_labs.get(str(branch_id), demo_labs["ALL"])
+    can_add_delete = (role == 'admin') or (role == 'teacher' and str(branch_id) == user_branch_id)
+    branch_name = f"Branch {branch_id}"
+    if labs_list and len(labs_list) > 0:
+        branch_name = labs_list[0].get('branch_name') or f"Branch {branch_id}"
+    return render_template("labs.html", labs=labs_list, branch_id=branch_id, branch_name=branch_name, lab_count=len(labs_list), can_add_delete=can_add_delete, role=role, user_branch=user_branch)
+@app.route("/lab/<int:lab_id>")
+@app.route("/equipment/<int:lab_id>")
+@app.route("/lab-equipment/<int:lab_id>")
+def lab_equipment_page(lab_id):
+    if not login_required(): return redirect(url_for("login_page"))
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    cur.execute("SELECT * FROM labs WHERE id=%s", (lab_id,)); lab = cur.fetchone()
+    if not lab: conn.close(); return f"Lab {lab_id} not found", 404
+    if is_student() and str(lab['branch_id']) != str(session.get('branch_id')):
+        conn.close(); flash("This lab is not from your branch!", "error")
+        return redirect(url_for('labs', branch_id=session.get('branch_id')))
+    cur.execute("SELECT * FROM equipment WHERE lab_id=%s ORDER BY id", (lab_id,)); equipments = cur.fetchall(); conn.close()
+    return render_template("lab_equipment.html", lab=lab, equipments=equipments, equipment=equipments, is_admin=is_admin(), is_teacher=is_teacher(), is_student=is_student(), role=session.get('role') or session.get('user_role'), user_name=session.get('user_name'))
+
+# ============ 4. IoT MONITORING ============
+@app.route("/temperature/<int:lab_id>")
+@app.route("/iot-monitoring/<int:lab_id>")
+@app.route("/lab/<int:lab_id>/iot")
+def temperature_page(lab_id):
+    if not login_required(): return redirect(url_for("login_page"))
+    if is_student(): flash("IoT access only for Admin & Teacher", "error"); return redirect(url_for("dashboard_page"))
+    return render_template("temperature.html", lab_id=lab_id, iot_data=latest_iot_data)
+
+@app.route("/iot-monitoring")
+@app.route("/iot")
+def iot_redirect():
+    if not login_required(): return redirect(url_for("login_page"))
+    return redirect("/temperature/1")
+
+@app.route('/api/esp_data', methods=['GET','POST'])
+def esp_data():
+    global latest_iot_data
+    if request.is_json:
+        d = request.get_json()
+        latest_iot_data["temperature"]=float(d.get("temperature",28.5))
+        latest_iot_data["humidity"]=float(d.get("humidity",65))
+        if d.get("lab_id"): latest_iot_data["lab_id"]=int(d.get("lab_id"))
+        latest_iot_data["updated_at"]=str(datetime.now())
+        return jsonify({"success": True, "data": latest_iot_data})
+    temp = request.args.get("temp"); hum = request.args.get("hum"); lab = request.args.get("lab_id")
+    if temp and hum:
+        latest_iot_data["temperature"]=float(temp); latest_iot_data["humidity"]=float(hum)
+        if lab: latest_iot_data["lab_id"]=int(lab)
+        latest_iot_data["updated_at"]=str(datetime.now())
+    return jsonify(latest_iot_data)
+
+@app.route('/api/iot/latest')
+def iot_latest(): return jsonify({"success": True, "data": latest_iot_data, **latest_iot_data})
+
+# ============ 5. CODECOLLAB / LAB REGISTER / OTHER ============
+@app.route("/codecollab")
+def codecollab_page():
+    if not login_required(): return redirect(url_for("login_page"))
+    return render_template("codecollab_pro.html")
+
+@app.route("/lab-register/<int:lab_id>")
+def lab_register_page(lab_id):
+    if not login_required(): return redirect(url_for("login_page"))
+    return render_template("lab_register.html", lab_id=lab_id)
+
+@app.route("/maintenance")
+def maintenance_page():
+    if not login_required(): return redirect(url_for("login_page"))
+    return render_template("maintenance.html", user_name=session.get("user_name"), is_admin=is_admin())
+
+@app.route("/complaints")
+def complaints_page():
+    if not login_required(): return redirect(url_for("login_page"))
+    return render_template("complaints.html", user_name=session.get("user_name"), is_admin=is_admin())
+
+@app.route("/teams")
+def teams_page():
+    if not login_required(): return redirect(url_for("login_page"))
+    return render_template("teams.html", user_name=session.get("user_name"))
+
+# ============ 6. CRUD APIs ============
+@app.route("/api/branches", methods=['POST'])
+def add_branch():
+    if not is_admin(): return jsonify({"success": False, "message": "Admin only"}), 403
+    data=request.get_json(); conn=get_db_connection(); cur=conn.cursor(dictionary=True)
+    cur.execute("SELECT id FROM branch WHERE branch_name=%s OR branch_code=%s", (data.get("branch_name"), data.get("branch_code")))
+    if cur.fetchone(): conn.close(); return jsonify({"success": False, "message": "Branch already exists!"}), 409
+    cur=conn.cursor(); cur.execute("INSERT INTO branch (branch_name, branch_code, description) VALUES (%s,%s,%s)", (data.get("branch_name"), data.get("branch_code"), data.get("description")))
+    conn.commit(); conn.close(); return jsonify({"success": True, "message": "Branch added!"}), 201
+
+@app.route('/api/equipment/add', methods=['POST'])
+def add_equipment():
+    try:
+        lab_id = request.form.get('lab_id'); equipment_name = request.form.get('equipment_name')
+        description = request.form.get('description', ''); original_price = request.form.get('original_price') or 0
+        quantity = request.form.get('quantity') or 1
+        if not lab_id or not equipment_name: return jsonify({"success": False, "message": "Lab ID and Name required"}), 400
+        photo_filename = None
+        if 'photo' in request.files:
+            file = request.files['photo']
+            if file and file.filename != '':
+                photo_filename = secure_filename(file.filename)
+                upload_path = os.path.join('static', 'equipment')
+                os.makedirs(upload_path, exist_ok=True)
+                file.save(os.path.join(upload_path, photo_filename))
+        conn = get_db_connection(); cur = conn.cursor()
+        cur.execute("INSERT INTO equipment (lab_id, equipment_name, description, original_price, current_price, quantity, photo, status) VALUES (%s,%s,%s,%s,%s,%s,%s,'Working')",
+                    (lab_id, equipment_name, description, original_price, original_price, quantity, photo_filename))
+        conn.commit(); conn.close()
+        return jsonify({"success": True, "message": f"{equipment_name} Added with Photo!"})
+    except Exception as e:
+        print("ERROR:", e); import traceback; traceback.print_exc()
+        return jsonify({"success": False, "message": str(e)}), 500
+
+@app.route("/api/equipment/delete/<int:equipment_id>", methods=['DELETE'])
+def delete_equipment(equipment_id):
+    if not is_admin(): return jsonify({"success": False}), 403
+    conn=get_db_connection(); cur=conn.cursor(); cur.execute("DELETE FROM equipment WHERE id=%s", (equipment_id,)); conn.commit(); conn.close()
+    return jsonify({"success": True, "message": "Deleted"})
+
+@app.route("/api/lab/delete/<int:lab_id>", methods=['DELETE'])
+def api_lab_delete(lab_id):
+    role = session.get('role') or session.get('user_role')
+    if role == 'student': return jsonify({"success":False,"message":"Students cannot delete"}), 403
+    conn=get_db_connection()
+    if conn:
+        try: cur=conn.cursor(); cur.execute("DELETE FROM labs WHERE id=%s", (lab_id,)); conn.commit(); conn.close()
+        except: pass
+    return jsonify({"success":True,"message":f"Lab {lab_id} deleted!"})
+
+@app.route("/api/lab/register", methods=['POST'])
+def api_lab_register():
+    data=request.get_json(); conn=get_db_connection(); cur=conn.cursor()
+    cur.execute("INSERT INTO lab_registrations (user_id, lab_id, purpose) VALUES (%s,%s,%s)", (session.get('user_id'), data.get('lab_id'), data.get('purpose')))
+    conn.commit(); conn.close(); return jsonify({"success": True, "message": "Lab registration request sent!"})
+
+@app.route("/api/branches/list")
+def api_branches_list():
+    conn=get_db_connection(); cur=conn.cursor(dictionary=True)
+    try: cur.execute("SELECT id, branch_name, branch_code FROM branch ORDER BY id DESC"); data=cur.fetchall()
+    except: data=[]
+    conn.close(); return jsonify(data)
+
+@app.route("/api/labs/list-all")
+def api_labs_all():
+    conn=get_db_connection(); cur=conn.cursor(dictionary=True)
+    cur.execute("SELECT id, lab_name, branch_id FROM labs ORDER BY id DESC"); data=cur.fetchall(); conn.close(); return jsonify(data)
+
+@app.route("/api/teachers/list")
+def api_teachers_list():
+    conn=get_db_connection(); cur=conn.cursor(dictionary=True)
+    cur.execute("SELECT id, name, email, branch_id FROM user WHERE role='teacher' ORDER BY id DESC"); data=cur.fetchall(); conn.close(); return jsonify(data)
+
+@app.route("/api/assign/branch", methods=['POST'])
+def assign_branch():
+    if not is_admin(): return jsonify({"success": False, "message": "Admin only"}), 403
+    data=request.get_json(); conn=get_db_connection(); cur=conn.cursor()
+    cur.execute("INSERT INTO teacher_branch_assignments (teacher_id, branch_id, assigned_by) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE assigned_by=%s",
+                (data.get("teacher_id"), data.get("branch_id"), session.get('user_id'), session.get('user_id')))
+    cur.execute("SELECT id FROM labs WHERE branch_id=%s", (data.get("branch_id"),)); labs=cur.fetchall()
+    for lab in labs:
+        cur.execute("INSERT INTO teacher_lab_assignments (teacher_id, lab_id, assigned_by) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE assigned_by=%s",
+                    (data.get("teacher_id"), lab[0], session.get('user_id'), session.get('user_id')))
+    conn.commit(); conn.close(); return jsonify({"success": True, "message": "Branch + all its labs assigned to teacher!"})
+
+@app.route("/api/assign/lab", methods=['POST'])
+def assign_lab():
+    if not is_admin(): return jsonify({"success": False, "message": "Admin only"}), 403
+    data=request.get_json(); conn=get_db_connection(); cur=conn.cursor()
+    cur.execute("INSERT INTO teacher_lab_assignments (teacher_id, lab_id, assigned_by) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE assigned_by=%s",
+                (data.get("teacher_id"), data.get("lab_id"), session.get('user_id'), session.get('user_id')))
+    conn.commit(); conn.close(); return jsonify({"success": True, "message": "Lab assigned to teacher!"})
+
+@app.route('/api/code/run', methods=['POST'])
+def api_run_code():
+    data=request.get_json(); code=data.get('code',''); lang=data.get('language','python')
+    if lang != 'python': return jsonify({"success": True, "output": f"{lang} runner enabled in pro version"})
+    if not code.strip(): return jsonify({"success": False, "output": "No code"})
+    try:
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.py', delete=False, encoding='utf-8') as f: f.write(code); p=f.name
+        r=subprocess.run(['python', p], capture_output=True, text=True, timeout=6)
+        os.unlink(p)
+        out=(r.stdout or "") + (("\n[ERROR]\n"+r.stderr) if r.stderr else "")
+        return jsonify({"success": True, "output": out or "Executed with no output"})
+    except subprocess.TimeoutExpired: return jsonify({"success": False, "output": "Timeout: Infinite loop?"})
+    except Exception as e: return jsonify({"success": False, "output": f"Server error: {e}"})
+
+# ============ 7. REAL ASSIGNMENT + MY LABS (Student Real Data) ============
+@app.route('/api/assignments/list')
+def api_assignments_list():
+    if not login_required(): return jsonify([])
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    branch_id = session.get('branch_id'); role = session.get('role') or session.get('user_role')
+    try:
+        if role == 'student':
+            cur.execute("""SELECT a.*, (SELECT COUNT(*) FROM assignment_submissions s WHERE s.assignment_id=a.id AND s.student_id=%s) as is_submitted
+                FROM assignments a WHERE a.branch_id=%s OR a.branch_id IS NULL OR a.branch_id='' ORDER BY a.due_date ASC""", (session.get('user_id'), str(branch_id)))
+        else:
+            cur.execute("SELECT * FROM assignments ORDER BY created_at DESC")
+        data = cur.fetchall()
+        for d in data:
+            d['due'] = d['due_date'].strftime('%d %b %Y') if d.get('due_date') and hasattr(d['due_date'], 'strftime') else str(d.get('due_date') or 'No due date')
+            d['status'] = 'submitted' if d.get('is_submitted',0) > 0 else 'pending'
+    except Exception as e: print(e); data=[]
+    finally: conn.close()
+    return jsonify(data)
+
+@app.route('/api/assignment/create', methods=['POST'])
+def api_assignment_create():
+    if not is_teacher() and not is_admin(): return jsonify({"success": False, "message":"Teacher/Admin only"}), 403
+    data = request.get_json(); conn = get_db_connection(); cur = conn.cursor()
+    cur.execute("INSERT INTO assignments (title, subject, description, due_date, branch_id, lab_id, created_by) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                (data.get('title'), data.get('subject'), data.get('description'), data.get('due_date') or None, data.get('branch_id'), data.get('lab_id'), session.get('user_id')))
+    conn.commit(); conn.close(); return jsonify({"success": True, "message": "Assignment Published!"})
+
+@app.route('/api/assignment/submit', methods=['POST'])
+def api_assignment_submit():
+    data = request.get_json(); conn = get_db_connection(); cur = conn.cursor()
+    cur.execute("INSERT INTO assignment_submissions (assignment_id, student_id, file_name, status) VALUES (%s,%s,%s,'submitted')",
+                (data.get('assignment_id'), session.get('user_id'), data.get('title','submission')))
+    conn.commit(); conn.close(); return jsonify({"success": True, "message": "Assignment Submitted!"})
+
+@app.route('/api/my-labs')
+def api_my_labs():
+    if not login_required(): return jsonify([])
+    branch_id = session.get('branch_id'); conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    try: cur.execute("SELECT * FROM labs WHERE branch_id=%s ORDER BY id DESC", (str(branch_id),)); labs = cur.fetchall()
+    except: labs = []
+    conn.close(); return jsonify(labs)
+
+if __name__ == "__main__":
+    app.run(debug=True)

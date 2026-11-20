@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartLabX - Smart College Lab Management</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif;}
+body{background:#ffffff;color:#0f172a;}
+.navbar{background:white;padding:14px 40px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:100;border-bottom:1px solid #f1f5f9;}
+.logo{font-weight:800;display:flex;align-items:center;gap:8px;font-size:18px;}
+.logo-icon{background:#0f172a;color:white;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;}
+.nav{display:flex;gap:28px;list-style:none;font-size:14px;font-weight:500;}
+.nav a{text-decoration:none;color:#475569;}
+.btn{padding:8px 18px;border-radius:999px;border:none;font-weight:600;cursor:pointer;font-size:13px;text-decoration:none;display:inline-block;}
+.btn-login{background:white;border:1px solid #e2e8f0;color:#0f172a;}
+.btn-started{background:#4f46e5;color:white;}
+.slider-wrapper{max-width:1220px;margin:18px auto;padding:0 20px;position:relative;}
+.slider{position:relative;height:440px;border-radius:24px;overflow:hidden;background:#000;}
+.slide{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;transition:opacity 0.6s ease;}
+.slide.active{opacity:1;}
+.slide img{width:100%;height:100%;object-fit:cover;}
+.slide-content{position:absolute;bottom:0;left:0;width:100%;padding:32px 40px;background:linear-gradient(to top, rgba(0,0,0,0.75), transparent);}
+.slide-content h2{color:white;font-size:30px;font-weight:700;}
+.slide-content p{color:#e2e8f0;font-size:14px;margin-top:6px;}
+.arrow{position:absolute;top:50%;transform:translateY(-50%);background:white;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.15);z-index:10;font-weight:700;}
+.arrow.left{left:18px;} .arrow.right{right:18px;}
+.section{max-width:1220px;margin:0 auto;padding:70px 20px;}
+.hero{display:grid;grid-template-columns:1.1fr 0.9fr;gap:30px;align-items:center;background:#f8faff;padding:60px 20px;}
+.badge{font-size:10px;font-weight:700;letter-spacing:1px;background:#e0e7ff;color:#4f46e5;padding:6px 12px;border-radius:999px;display:inline-block;margin-bottom:14px;}
+.hero h1{font-size:52px;font-weight:800;line-height:1.05;letter-spacing:-1px;}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:30px;}
+.card{background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:22px;}
+.card h4{font-size:15px;margin-top:10px;}
+.card p{font-size:13px;color:#64748b;margin-top:6px;line-height:1.5;}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:30px;text-align:center;}
+.step-num{background:#eef2ff;color:#4f46e5;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-weight:700;}
+.footer-dark{background:#0f172a;color:white;border-radius:20px;padding:30px 40px;display:flex;justify-content:space-between;align-items:center;}
+@media(max-width:768px){.hero{grid-template-columns:1fr;}.grid-3,.steps{grid-template-columns:1fr;}.hero h1{font-size:36px;}}
+</style>
+</head>
+<body>
+
+<!-- NAVBAR -->
+<div class="navbar">
+  <div class="logo"><div class="logo-icon">🧪</div> SmartLabX</div>
+  <ul class="nav">
+    <li><a href="/">Home</a></li>
+    <li><a href="#about">About</a></li>
+    <li><a href="#features">Features</a></li>
+    <li><a href="#how">How It Works</a></li>
+  </ul>
+  <div style="display:flex;gap:10px;">
+    <a href="/login" class="btn btn-login">Login</a>
+    <a href="/login" class="btn btn-started">Get Started</a>
+  </div>
+</div>
+
+<!-- SLIDER -->
+<div class="slider-wrapper">
+  <div class="slider" id="slider">
+    <div class="slide active">
+      <img src="https://images.unsplash.com/photo-1553406830-ef2513450d76?w=1200">
+      <div class="slide-content"><h2>Smart Laboratories</h2><p>Manage Arduino & IoT laboratory equipment in one place.</p></div>
+    </div>
+    <div class="slide">
+      <img src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=1200">
+      <div class="slide-content"><h2>Collaborative Learning</h2><p>Help students work together and share coding projects.</p></div>
+    </div>
+    <div class="slide">
+      <img src="https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=1200">
+      <div class="slide-content"><h2>Modern Lab Equipment</h2><p>Keep track of equipment and laboratory maintenance.</p></div>
+    </div>
+    <div class="arrow left" id="prev">‹</div>
+    <div class="arrow right" id="next">›</div>
+  </div>
+</div>
+
+<!-- ABOUT -->
+<div class="section hero" id="about">
+  <div>
+    <div class="badge">SMARTER LABS - BETTER COLLABORATION</div>
+    <h1>Your College Labs,<br><span style="color:#475569;">Smarter Than Ever.</span></h1>
+    <p style="color:#64748b;margin-top:16px;font-size:14px;line-height:1.7;max-width:500px;">SmartLabX is a college laboratory management platform designed to organize departments, laboratories, equipment records, maintenance activities and student coding collaboration in one place.</p>
+    <div style="margin-top:22px;display:flex;gap:10px;">
+      <a href="/login" class="btn btn-started" style="padding:12px 22px;">Explore Your Dashboard →</a>
+      <a href="#features" class="btn btn-login" style="padding:12px 22px;">Discover SmartLabX</a>
+    </div>
+  </div>
+  <div style="background:white;border:1px solid #e2e8f0;border-radius:16px;padding:20px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:14px;">SmartLabX Workspace</b><span style="font-size:10px;background:#dcfce7;color:#15803d;padding:4px 8px;border-radius:999px;">Platform Overview</span></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px;">
+      <div class="card" style="padding:14px;">🏛️<br><b style="font-size:12px;">Departments</b></div>
+      <div class="card" style="padding:14px;">🧪<br><b style="font-size:12px;">Laboratories</b></div>
+      <div class="card" style="padding:14px;">🛠️<br><b style="font-size:12px;">Equipment</b></div>
+      <div class="card" style="padding:14px;">💻<br><b style="font-size:12px;">CodeCollab</b></div>
+    </div>
+  </div>
+</div>
+
+<!-- FEATURES - YE MISSING THA, AB ADD KIYA -->
+<div class="section" id="features">
+  <div class="badge">FEATURES</div>
+  <h2 style="font-size:32px; font-weight:800;">Everything Your Lab Needs</h2>
+  <p style="color:#64748b; margin-top:10px; font-size:14px;">Branches, Labs, Equipment, Assignments & IoT - sab ek jagah.</p>
+  <div class="grid-3">
+    <div class="card"><div style="font-size:24px;">🏛️</div><h4>Branch Management</h4><p>10 branches, har branch ke labs aur teachers ko ek jagah se manage karo.</p></div>
+    <div class="card"><div style="font-size:24px;">🧪</div><h4>Labs & Equipment with Photo</h4><p>29 labs, 82 equipments with real photo, price, quantity & status tracking.</p></div>
+    <div class="card"><div style="font-size:24px;">📝</div><h4>Real Assignments</h4><p>Teacher jo assignment publish karega, wo student ko uski branch me real-time dikhega.</p></div>
+    <div class="card"><div style="font-size:24px;">🌡️</div><h4>IoT Monitoring</h4><p>ESP32 se live temperature & humidity monitoring for labs.</p></div>
+    <div class="card"><div style="font-size:24px;">💻</div><h4>CodeCollab</h4><p>Students code likh ke run kar sakte hai, collaborate kar sakte hai.</p></div>
+    <div class="card"><div style="font-size:24px;">🛠️</div><h4>Maintenance & Complaints</h4><p>Equipment kharab ho to complaint raise karo, admin track karega.</p></div>
+  </div>
+</div>
+
+<!-- HOW IT WORKS - YE BHI MISSING THA -->
+<div class="section" id="how" style="background:#f8faff; border-radius:24px;">
+  <div class="badge">HOW IT WORKS</div>
+  <h2 style="font-size:32px; font-weight:800;">3 Steps Me Poora System</h2>
+  <div class="steps">
+    <div class="card"><div class="step-num">1</div><h4>Admin Assigns</h4><p>Admin branches & labs ko teacher ko assign karta hai.</p></div>
+    <div class="card"><div class="step-num">2</div><h4>Teacher Publishes</h4><p>Teacher equipment photo add karta hai aur assignment publish karta hai.</p></div>
+    <div class="card"><div class="step-num">3</div><h4>Student Submits</h4><p>Student apni branch ki labs dekhta hai aur assignment submit karta hai.</p></div>
+    <div class="card"><div class="step-num">4</div><h4>Track & Monitor</h4><p>IoT se lab ka temperature aur maintenance track hota hai.</p></div>
+  </div>
+  <div style="margin-top:30px;"><a href="/register" class="btn btn-started" style="padding:12px 26px;">Start Now - It's Free →</a></div>
+</div>
+
+<!-- FOOTER -->
+<div class="section" style="padding-top:20px;">
+  <div class="footer-dark">
+    <div><b>🧪 SmartLabX</b><p style="font-size:12px; color:#94a3b8; margin-top:6px;">Smart + Affordable Lab Management © 2026</p></div>
+    <div style="display:flex; gap:10px;"><a href="/login" class="btn btn-started">Login</a><a href="/register" class="btn btn-login" style="background:white;">Register</a></div>
+  </div>
+</div>
+
+<script>
+let cur=0; const slides=document.querySelectorAll('.slide');
+function show(n){ slides.forEach(s=>s.classList.remove('active')); cur=(n+slides.length)%slides.length; slides[cur].classList.add('active'); }
+document.getElementById('next').onclick=()=>show(cur+1);
+document.getElementById('prev').onclick=()=>show(cur-1);
+setInterval(()=>show(cur+1), 4000);
+</script>
+</body>
+</html>

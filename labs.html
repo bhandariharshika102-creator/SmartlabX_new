@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Labs - {{ branch_name }}</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif}
+body{background:#f1f5f9;min-height:100vh}
+.header{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:white;padding:25px 30px;display:flex;justify-content:space-between;align-items:center}
+.container{padding:25px;max-width:1200px;margin:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px;margin-top:20px}
+.card{background:white;border-radius:18px;overflow:hidden;box-shadow:0 8px 25px rgba(0,0,0,0.08);transition:0.3s;border:1px solid #e2e8f0}
+.card:hover{transform:translateY(-6px);box-shadow:0 15px 35px rgba(0,0,0,0.12)}
+.card-top{height:110px;background:linear-gradient(135deg,#6366f1,#8b5cf6);display:flex;align-items:center;justify-content:center;color:white;font-size:42px;position:relative}
+.card-body{padding:18px}
+.card-body h3{font-size:18px;color:#1e293b;margin-bottom:6px}
+.card-body p{color:#64748b;font-size:13px;margin-bottom:14px}
+.actions{display:flex;gap:10px}
+.btn{flex:1;padding:10px;border-radius:10px;border:none;cursor:pointer;font-weight:600;text-decoration:none;text-align:center;font-size:14px}
+.btn-view{background:#4f46e5;color:white}
+.btn-del{background:#fee2e2;color:#dc2626}
+.badge{position:absolute;top:12px;right:12px;background:rgba(255,255,255,0.25);backdrop-filter:blur(6px);padding:5px 10px;border-radius:20px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="header">
+  <div><h2><i class="fa-solid fa-flask"></i> {{ branch_name }}</h2><p style="opacity:0.9;margin-top:4px">{{ lab_count }} Labs Available</p></div>
+  <a href="/branches" style="background:white;color:#4f46e5;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:600">← Branches</a>
+</div>
+<div class="container">
+  <div class="grid">
+    {% for lab in labs %}
+    <div class="card">
+      <div class="card-top">
+        <i class="fa-solid fa-microscope"></i>
+        <span class="badge">ID: {{ lab.id }}</span>
+      </div>
+      <div class="card-body">
+        <h3>{{ lab.lab_name }}</h3>
+        <p><i class="fa-solid fa-building"></i> Branch ID: {{ lab.branch_id }} | Advanced Lab Facility</p>
+        <div class="actions">
+          <a class="btn btn-view" href="/lab-equipment/{{ lab.id }}"><i class="fa-solid fa-eye"></i> View Equipment</a>
+          {% if can_add_delete %}
+          <button class="btn btn-del" onclick="deleteLab({{ lab.id }})"><i class="fa-solid fa-trash"></i></button>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% if not labs %}
+  <div style="text-align:center;padding:60px;background:white;border-radius:18px;margin-top:20px"><h3>No Labs Found</h3><p>No labs for branch {{ branch_id }}</p></div>
+  {% endif %}
+</div>
+<script>
+function deleteLab(id){if(confirm('Delete Lab '+id+'?')){fetch('/api/lab/delete/'+id,{method:'DELETE'}).then(r=>r.json()).then(d=>{alert(d.message);location.reload()})}}
+</script>
+</body>
+</html>

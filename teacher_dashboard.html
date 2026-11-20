@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Teacher Panel - SmartLabX</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif}
+body{background:#f5f7fb;display:flex;min-height:100vh}
+.sidebar{width:260px;background:linear-gradient(180deg,#23233f,#1a1a2e);color:white;padding:20px 15px;position:fixed;height:100vh;overflow-y:auto}
+.sidebar .logo{font-size:20px;font-weight:800}
+.sidebar a{display:flex;gap:12px;padding:11px 14px;color:#a0a0c0;text-decoration:none;border-radius:10px;font-size:13.5px;margin-bottom:4px}
+.sidebar a.active,.sidebar a:hover{background:#4f46e5;color:white}
+.main{margin-left:260px;flex:1;width:calc(100% - 260px)}
+.topbar{background:white;padding:14px 25px;display:flex;justify-content:space-between;box-shadow:0 1px 4px rgba(0,0,0,0.06)}
+.content{padding:22px 26px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.stat{background:white;padding:16px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,0.04);border:1px solid #eef2f7}
+.stat .num{font-size:20px;font-weight:800}
+.tabs{display:flex;gap:8px;margin-bottom:16px}
+.tab{padding:8px 16px;background:white;border:1px solid #e2e8f0;border-radius:20px;font-size:12.5px;cursor:pointer;font-weight:600}
+.tab.active{background:#4f46e5;color:white;border-color:#4f46e5}
+.card{background:white;padding:18px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,0.04);border:1px solid #eef2f7;margin-bottom:16px}
+.input{margin-bottom:10px}
+.input label{font-size:11.5px;font-weight:600;display:block;margin-bottom:4px}
+.input input,.input textarea,.input select{width:100%;padding:9px 11px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:12.5px;outline:none}
+.btn{padding:9px 16px;border:none;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer}
+.btn-primary{background:#4f46e5;color:white}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th{font-size:11px;color:#64748b;padding:10px;text-align:left;border-bottom:2px solid #e2e8f0}
+td{font-size:12.5px;padding:10px;border-bottom:1px solid #f1f5f9}
+.badge{padding:3px 8px;border-radius:20px;font-size:10px;font-weight:700}
+.submitted{background:#dcfce7;color:#16a34a}
+.pending{background:#fef3c7;color:#d97706}
+</style>
+</head>
+<body>
+<div class="sidebar">
+    <div class="logo"><i class="fa-solid fa-flask"></i> SmartLabX</div>
+    <div style="font-size:10px;color:#8b8bb5;margin-bottom:20px;letter-spacing:1px">TEACHER PANEL</div>
+    <a href="/dashboard"><i class="fa-solid fa-table-columns"></i> Dashboard</a>
+    <a href="/teacher-dashboard" class="active"><i class="fa-solid fa-chalkboard-user"></i> Teacher Panel</a>
+    <a href="/branches"><i class="fa-solid fa-code-branch"></i> Branches</a>
+    <a href="/labs"><i class="fa-solid fa-flask-vial"></i> Laboratories</a>
+    <a href="/maintenance"><i class="fa-solid fa-screwdriver-wrench"></i> Maintenance Requests</a>
+    <a href="/complaints"><i class="fa-solid fa-bullhorn"></i> Complaints</a>
+    <a href="/codecollab"><i class="fa-solid fa-code"></i> CodeCollab</a>
+    <a href="/logout" style="margin-top:30px"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+</div>
+
+<div class="main">
+    <div class="topbar">
+        <div><b>Teacher Dashboard</b> <span style="font-size:11px;color:#64748b">- Manage Assignments & Labs</span></div>
+        <div style="font-size:12px;background:#fef3c7;padding:6px 12px;border-radius:20px;color:#92400e;font-weight:600">{{ session.get('user_name','Teacher') }} | TEACHER</div>
+    </div>
+    <div class="content">
+        <div class="stats">
+            <div class="stat"><div class="num">4</div><div style="font-size:11px;color:#64748b">Total Assignments</div></div>
+            <div class="stat"><div class="num" style="color:#d97706">12</div><div style="font-size:11px;color:#64748b">Pending Submissions</div></div>
+            <div class="stat"><div class="num" style="color:#16a34a">28</div><div style="font-size:11px;color:#64748b">Checked</div></div>
+            <div class="stat"><div class="num">29</div><div style="font-size:11px;color:#64748b">My Laboratories</div></div>
+        </div>
+
+        <div class="tabs">
+            <div class="tab active" onclick="showTab('create',this)">+ Create Assignment</div>
+            <div class="tab" onclick="showTab('submissions',this)">Student Submissions</div>
+            <div class="tab" onclick="showTab('equipment',this)">Lab Equipment</div>
+        </div>
+
+        <div id="tab-create" class="card">
+            <h4 style="font-size:13.5px"><i class="fa-solid fa-plus"></i> Create New Assignment</h4>
+            <p style="font-size:11px;color:#64748b;margin-bottom:12px">Ye assignment Student Dashboard pe dikhega</p>
+            <form id="createForm">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                    <div class="input"><label>Assignment Title *</label><input id="aTitle" placeholder="e.g. DBMS Experiment 6 - Joins" required></div>
+                    <div class="input"><label>Subject / Lab *</label><select id="aSubject"><option>Computer Lab</option><option>DBMS Lab</option><option>IoT Lab</option><option>CN Lab</option></select></div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                    <div class="input"><label>Due Date *</label><input type="date" id="aDue" required></div>
+                    <div class="input"><label>Max Marks</label><input type="number" id="aMarks" value="20"></div>
+                </div>
+                <div class="input"><label>Description</label><textarea id="aDesc" rows="3" placeholder="Write assignment details..."></textarea></div>
+                <button type="submit" class="btn btn-primary" style="width:100%"><i class="fa-solid fa-paper-plane"></i> Publish Assignment</button>
+            </form>
+        </div>
+
+        <div id="tab-submissions" class="card" style="display:none">
+            <h4>Student Submissions</h4>
+            <table>
+                <tr><th>ID</th><th>Student</th><th>Assignment</th><th>File</th><th>Status</th><th>Date</th><th>Action</th></tr>
+                <tr><td>1</td><td>Rahul Sharma</td><td>DBMS Lab - Exp 5</td><td>exp5.sql</td><td><span class="badge submitted">SUBMITTED</span></td><td>19 Nov 2026</td><td><button class="btn btn-primary" style="padding:4px 8px;font-size:11px">Grade</button></td></tr>
+                <tr><td>2</td><td>Priya Singh</td><td>Python Login</td><td>login.html</td><td><span class="badge submitted">SUBMITTED</span></td><td>18 Nov 2026</td><td><button class="btn btn-primary" style="padding:4px 8px;font-size:11px">Grade</button></td></tr>
+                <tr><td>3</td><td>Aman Kumar</td><td>IoT Lab</td><td>-</td><td><span class="badge pending">PENDING</span></td><td>-</td><td><span style="font-size:11px;color:#94a3b8">Waiting</span></td></tr>
+            </table>
+        </div>
+
+        <div id="tab-equipment" class="card" style="display:none">
+            <h4>Lab Equipment Table</h4>
+            <table>
+                <tr><th>ID</th><th>Equipment</th><th>Lab</th><th>Status</th><th>Qty</th><th>Action</th></tr>
+                <tr><td>1</td><td>Desktop Computer</td><td>Computer Lab</td><td><span class="badge submitted">Working</span></td><td>20</td><td><button class="btn" style="background:#fee2e2;color:#dc2626;padding:4px 8px;font-size:11px">Delete</button></td></tr>
+                <tr><td>2</td><td>Microscope</td><td>Bio Lab</td><td><span class="badge submitted">Working</span></td><td>10</td><td><button class="btn" style="background:#fee2e2;color:#dc2626;padding:4px 8px;font-size:11px">Delete</button></td></tr>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+function showTab(name, el){
+ document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+ el.classList.add('active');
+ document.getElementById('tab-create').style.display = name==='create' ? 'block' : 'none';
+ document.getElementById('tab-submissions').style.display = name==='submissions' ? 'block' : 'none';
+ document.getElementById('tab-equipment').style.display = name==='equipment' ? 'block' : 'none';
+}
+document.getElementById('createForm').addEventListener('submit', function(e){
+ e.preventDefault();
+ fetch('/api/assignment/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:document.getElementById('aTitle').value})})
+ .then(r=>r.json()).then(d=>{alert('✅ Assignment Published!'); this.reset();});
+});
+</script>
+</body>
+</html>

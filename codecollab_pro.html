@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8"><title>CodeColab</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Inter,sans-serif}
+body{background:#0f172a;color:white;min-height:100vh}
+.top{padding:12px 18px;background:#020617;display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.1)}
+.tabs{display:flex;gap:12px;padding:16px 20px}
+.tab{padding:10px 18px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:700;border:1px solid rgba(255,255,255,0.1);background:#1e293b;color:#94a3b8}
+.tab.active{background:#4f46e5;color:white;border-color:#4f46e5}
+.module{display:none}
+.module.active{display:block}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:0 20px 20px}
+.editor-box{flex:1;display:flex;flex-direction:column;border:1px solid rgba(255,255,255,0.1);border-radius:12px;overflow:hidden;height:300px}
+.editor-box label{padding:8px 12px;background:#1e293b;font-size:11px;font-weight:700}
+.editor-box textarea{flex:1;background:#020617;color:#e2e8f0;border:none;padding:12px;font-family:monospace;font-size:13px;outline:none;resize:none}
+.output-box{margin:0 20px 20px;border-radius:12px;overflow:hidden;background:white;height:320px;display:flex;flex-direction:column}
+.output-box label{padding:8px 12px;background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;display:flex;justify-content:space-between}
+.output-box iframe{flex:1;border:none;width:100%}
+.team-card{background:linear-gradient(135deg,#4f46e5,#7c3aed);padding:24px;border-radius:16px;margin:0 20px}
+.team-card input{width:100%;padding:10px 12px;margin-top:10px;border-radius:8px;border:none;outline:none;color:#0f172a}
+</style>
+</head>
+<body>
+
+<div class="top">
+    <h2 style="font-size:14px"><i class="fa-solid fa-layer-group"></i> SmartLabX Workspace</h2>
+    <a href="/dashboard" style="padding:6px 12px;background:white;color:#0f172a;border-radius:6px;text-decoration:none;font-size:12px">Dashboard</a>
+</div>
+
+<div class="tabs">
+    <div class="tab active" onclick="switchTab('code')"><i class="fa-solid fa-code"></i> CodeColab</div>
+    <div class="tab" onclick="switchTab('team')"><i class="fa-solid fa-user-secret"></i> Secret Team Management</div>
+</div>
+
+<!-- MODULE 1: CODECOLAB -->
+<div id="module-code" class="module active">
+    <div class="grid">
+        <div class="editor-box"><label style="color:#fb7185">HTML</label><textarea id="html-code"><h1>Hello Team!</h1><button onclick="runTeam()">Click</button></textarea></div>
+        <div class="editor-box"><label style="color:#38bdf8">CSS</label><textarea id="css-code">body{padding:20px;font-family:sans-serif} h1{color:#4f46e5}</textarea></div>
+        <div class="editor-box" style="grid-column: span 2; height:180px"><label style="color:#facc15">JAVASCRIPT</label><textarea id="js-code">function runTeam(){ alert('CodeColab Working - No API!') }</textarea></div>
+    </div>
+    <div class="output-box">
+        <label><span>OUTPUT - Live (No Piston API)</span><button onclick="runCode()" style="padding:4px 10px;background:#4f46e5;color:white;border:none;border-radius:6px;cursor:pointer">▶ Run</button></label>
+        <iframe id="output"></iframe>
+    </div>
+</div>
+
+<!-- MODULE 2: TEAM MANAGEMENT -->
+<div id="module-team" class="module">
+    <div class="team-card">
+        <h3><i class="fa-solid fa-shield-halved"></i> Secret Team Management</h3>
+        <p style="font-size:12px;opacity:0.8;margin-top:6px">Yaha se aap secretly apni team manage kar sakti ho. Student ko ye module dikhega hi nahi.</p>
+        <input type="text" placeholder="Add Member Name">
+        <input type="text" placeholder="Role - e.g. Frontend / Backend">
+        <button style="margin-top:12px;padding:10px 16px;background:white;color:#4f46e5;border:none;border-radius:8px;font-weight:800;cursor:pointer">+ Add to Team</button>
+        <div style="margin-top:16px;background:rgba(0,0,0,0.2);padding:12px;border-radius:10px;font-size:12px">Team Members: 0 | Status: Secret Mode ON</div>
+    </div>
+</div>
+
+<script>
+function switchTab(t){
+    document.querySelectorAll('.tab').forEach(e=>e.classList.remove('active'));
+    document.querySelectorAll('.module').forEach(e=>e.classList.remove('active'));
+    if(t=='code'){ document.querySelectorAll('.tab')[0].classList.add('active'); document.getElementById('module-code').classList.add('active'); runCode(); }
+    else{ document.querySelectorAll('.tab')[1].classList.add('active'); document.getElementById('module-team').classList.add('active'); }
+}
+function runCode(){
+    let html=document.getElementById('html-code').value;
+    let css="<style>"+document.getElementById('css-code').value+"</style>";
+    let js="<script>"+document.getElementById('js-code').value+"<\/script>";
+    let out=document.getElementById('output');
+    out.contentDocument.open(); out.contentDocument.write(html+css+js); out.contentDocument.close();
+}
+window.onload=runCode;
+</script>
+</body>
+</html>

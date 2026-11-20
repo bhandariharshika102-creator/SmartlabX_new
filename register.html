@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartLabX - Register</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+      
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+        body.register-page {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6)), url("{{ url_for('static', filename='images/lab.jpeg') }}") !important;
+            background-size: cover !important;
+            background-position: center !important;
+            padding: 20px;
+        }
+        .container { width: 100%; max-width: 420px; background: white; padding: 35px; border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        h1 { text-align: center; color: #667eea; margin-bottom: 10px; }
+        .subtitle { text-align: center; color: #666; margin-bottom: 25px; }
+        label { display: block; margin: 14px 0 7px; font-weight: bold; color: #333; }
+        input, select { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 8px; outline: none; font-size: 15px; }
+        input:focus, select:focus { border-color: #667eea; }
+        button { width: 100%; padding: 13px; margin-top: 22px; border: none; border-radius: 8px; background: #667eea; color: white; font-size: 16px; font-weight: bold; cursor: pointer; }
+        button:hover { background: #5548c8; }
+        button:disabled { opacity: 0.7; cursor: not-allowed; }
+        #message { margin-top: 15px; text-align: center; font-size: 14px; }
+        .login-link { text-align: center; margin-top: 20px; }
+        a { color: #667eea; text-decoration: none; font-weight: bold; }
+    </style>
+</head>
+<body class="register-page">
+    <div class="container">
+        <h1>SmartLabX</h1>
+        <p class="subtitle">Create your account</p>
+
+        <form id="registerForm">
+            <label for="name">Full Name</label>
+            <input type="text" id="name" placeholder="Enter your full name" required>
+
+            <label for="email">Email Address</label>
+            <input type="email" id="email" placeholder="Enter your email" required>
+
+            <label for="password">Password</label>
+            <div style="position: relative;">
+              <input type="password" id="password" placeholder="Enter your password" required style="padding-right: 40px;">
+              <span id="togglePassword" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); cursor: pointer;">👁️</span>
+            </div>
+
+            <label for="confirmPassword">Confirm Password</label>
+            <div style="position: relative;">
+              <input id="confirmPassword" type="password" placeholder="Enter password again" minlength="8" required style="padding-right: 40px;">
+              <span id="toggleConfirm" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); cursor: pointer;">👁️</span>
+            </div>
+
+            <label for="role">Role</label>
+            <select id="role" required onchange="checkBranch()">
+              <option value="">Select Role</option>
+              <option value="student">Student</option>
+              <option value="teacher">Teacher</option>
+              <option value="admin">Admin</option>
+            </select>
+
+            <div id="branchDiv" style="display: none;">
+              <label for="branch_id">Select Branch *</label>
+              <select id="branch_id">
+                <option value="">Select Your Branch</option>
+                <option value="1">Information Technology</option>
+                <option value="2">Mechanical</option>
+                <option value="3">Electrical</option>
+                <option value="4">Civil</option>
+                <option value="9">Electronics</option>
+                <option value="10">Pharmacy</option>
+              </select>
+            </div>
+
+            <button type="submit" id="registerButton">Create Account</button>
+            <p id="message"></p>
+        </form>
+        <p class="login-link">Already have an account? <a href="/login">Login</a></p>
+    </div>
+
+<script>
+function checkBranch(){
+  var role = document.getElementById('role').value;
+  var branchDiv = document.getElementById('branchDiv');
+  var branchSelect = document.getElementById('branch_id');
+  if(role === 'student'){
+    branchDiv.style.display = 'block';
+    branchSelect.setAttribute('required','required');
+  } else {
+    branchDiv.style.display = 'none';
+    branchSelect.removeAttribute('required');
+  }
+}
+
+document.getElementById('togglePassword').addEventListener('click', function() {
+    const pwd = document.getElementById('password');
+    pwd.type = pwd.type === 'password' ? 'text' : 'password';
+    this.textContent = pwd.type === 'password' ? '👁️' : '👁️';
+});
+document.getElementById('toggleConfirm').addEventListener('click', function(){
+  const pwd = document.getElementById('confirmPassword');
+  pwd.type = pwd.type === 'password' ? 'text' : 'password';
+  this.textContent = pwd.type === 'password' ? '👁️' : '👁️';
+});
+
+const registerForm = document.getElementById("registerForm");
+const message = document.getElementById("message");
+const registerButton = document.getElementById("registerButton");
+
+registerForm.addEventListener("submit", async function(event) {
+    event.preventDefault();
+    const name = document.getElementById("name").value.trim();
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+    const confirmPassword = document.getElementById("confirmPassword").value;
+    const role = document.getElementById("role").value;
+    const branch_id = document.getElementById("branch_id").value;
+
+    if (password !== confirmPassword) {
+        message.textContent = "Passwords do not match!"; message.style.color = "red"; return;
+    }
+    if (role === 'student' && !branch_id){
+        message.textContent = "Branch is required for student"; message.style.color = "red"; return;
+    }
+
+    registerButton.disabled = true;
+    registerButton.textContent = "Creating Account...";
+    message.textContent = "";
+
+    try {
+        const response = await fetch("/api/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: name, email: email, password: password, role: role, branch_id: branch_id })
+        });
+        const result = await response.json();
+        if (response.ok && result.success) {
+            message.textContent = "Registration successful! Redirecting..."; message.style.color = "green";
+            setTimeout(function() { window.location.href = "/login"; }, 1000);
+        } else {
+            message.textContent = result.message || "Registration failed."; message.style.color = "red";
+        }
+    } catch (error) {
+        message.textContent = "Unable to connect to server. Check if app.py is running."; message.style.color = "red";
+    } finally {
+        registerButton.disabled = false;
+        registerButton.textContent = "Create Account";
+    }
+});
+</script>
+</body>
+</html>

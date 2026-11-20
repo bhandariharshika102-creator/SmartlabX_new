@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Admin Panel - SmartLabX</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.css" rel="stylesheet">
+<style>
+body{background:#f5f7fb; font-family:'Segoe UI',sans-serif}
+.header-gradient{background:linear-gradient(135deg,#4f46e5 0%,#7c3aed 100%); color:white; border-radius:16px; padding:24px;}
+.card-prof{border:none; border-radius:16px; box-shadow:0 4px 24px rgba(0,0,0,0.06);}
+.icon-box{width:48px; height:48px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:22px}
+.bg-blue-light{background:#e0e7ff; color:#4f46e5}
+.bg-purple-light{background:#ede9fe; color:#7c3aed}
+.bg-green-light{background:#dcfce7; color:#16a34a}
+.bg-orange-light{background:#ffedd5; color:#ea580c}
+.btn-gradient{background:linear-gradient(135deg,#4f46e5,#7c3aed); border:none; color:white}
+.ts-control{border-radius:10px !important; padding:10px !important;}
+.ts-dropdown{border-radius:12px; max-height:200px; overflow-y:auto;}
+.ts-dropdown .option{padding:10px;}
+.upload-box{border:2px dashed #cbd5e1;border-radius:12px;padding:12px;background:#f8fafc;text-align:center;cursor:pointer}
+.upload-box:hover{border-color:#4f46e5;background:#eef2ff}
+#previewImg{width:100%;height:120px;object-fit:cover;border-radius:10px;margin-top:10px;display:none;border:1px solid #e2e8f0}
+</style>
+</head>
+<body>
+<div class="container py-4">
+
+<div class="header-gradient d-flex justify-content-between align-items-center mb-4">
+<div><h3 class="mb-1"><i class="bi bi-shield-lock"></i> Admin Panel</h3><p class="mb-0 opacity-75">Welcome, {{ user_name }} - Manage Branches, Labs & Equipment</p></div>
+<a href="{{ url_for('dashboard_page') }}" class="btn btn-light rounded-pill px-4"><i class="bi bi-arrow-left"></i> Dashboard</a>
+</div>
+
+<div class="row g-4">
+
+<div class="col-md-6">
+<div class="card card-prof p-4 h-100">
+<div class="d-flex align-items-center mb-3"><div class="icon-box bg-blue-light"><i class="bi bi-diagram-3"></i></div><div class="ms-3"><h5 class="mb-0">Add Branch</h5><small class="text-muted">Create new department branch</small></div></div>
+<form id="branchForm"><input name="branch_name" placeholder="Branch Name eg. Computer Science" class="form-control mb-2" required><input name="branch_code" placeholder="Branch Code eg. CSE" class="form-control mb-3"><button class="btn btn-gradient w-100 rounded-pill">+ Add Branch</button></form>
+<div id="branchMsg" class="mt-2 small fw-bold"></div>
+</div>
+</div>
+
+<div class="col-md-6">
+<div class="card card-prof p-4 h-100">
+<div class="d-flex align-items-center mb-3"><div class="icon-box bg-purple-light"><i class="bi bi-building"></i></div><div class="ms-3"><h5 class="mb-0">Add Lab</h5><small class="text-muted">Search & select branch</small></div></div>
+<form id="labForm">
+<select id="branchSelectLab" name="branch_id" placeholder="Search branch...">
+{% for b in branches %}<option value="{{ b.id }}">{{ b.branch_name }} ({{ b.branch_code }})</option>{% endfor %}
+</select>
+<input name="lab_name" placeholder="Lab Name eg. Programming Lab 1" class="form-control mt-2 mb-3" required>
+<button class="btn btn-gradient w-100 rounded-pill">+ Add Lab</button>
+</form>
+<div id="labMsg" class="mt-2 small fw-bold"></div>
+</div>
+</div>
+
+<div class="col-md-6">
+<div class="card card-prof p-4 h-100" style="border-left:4px solid #16a34a">
+<div class="d-flex align-items-center mb-3"><div class="icon-box bg-green-light"><i class="bi bi-pc-display"></i></div><div class="ms-3"><h5 class="mb-0">Add Equipment</h5><small class="text-muted">Photo + Use visible to Student on click</small></div></div>
+<form id="eqForm" enctype="multipart/form-data">
+<select id="labSelectEq" name="lab_id" placeholder="Search lab...">
+{% for l in labs %}<option value="{{ l.id }}">{{ l.lab_name }}</option>{% endfor %}
+</select>
+<input name="equipment_name" placeholder="Equipment Name" class="form-control mt-2 mb-2" required>
+<textarea name="description" placeholder="Use / Description - e.g. Used for IoT projects" class="form-control mb-2" rows="2"></textarea>
+<div class="row g-2 mb-2"><div class="col-6"><input name="original_price" placeholder="Price ₹" type="number" class="form-control"></div><div class="col-6"><input name="quantity" placeholder="Qty" type="number" value="1" class="form-control"></div></div>
+
+<!-- NAYA PHOTO UPLOAD FIELD -->
+<label class="small fw-bold text-muted mb-1">Equipment Photo (Student ko dikhega)</label>
+<div class="upload-box" onclick="document.getElementById('photoInput').click()">
+  <i class="bi bi-cloud-upload" style="font-size:22px;color:#4f46e5"></i>
+  <div style="font-size:12px;color:#64748b;margin-top:4px">Click to upload photo</div>
+  <input type="file" id="photoInput" name="photo" accept="image/*" hidden onchange="previewPhoto(this)">
+  <img id="previewImg">
+</div>
+
+<button class="btn btn-success w-100 rounded-pill mt-3">Add Equipment with Photo</button>
+</form>
+<div id="eqMsg" class="mt-2 small fw-bold"></div>
+</div>
+</div>
+
+<div class="col-md-6">
+<div class="card card-prof p-4 h-100" style="border-left:4px solid #ea580c">
+<div class="d-flex align-items-center mb-3"><div class="icon-box bg-orange-light"><i class="bi bi-person-check"></i></div><div class="ms-3"><h5 class="mb-0">Assign to Teacher</h5><small class="text-muted">Teacher will see only assigned labs</small></div></div>
+<label class="small fw-bold text-muted">Assign Whole Branch</label>
+<form id="assignBranchForm" class="mb-4">
+<select id="teacherSelect1" name="teacher_id" placeholder="Search teacher...">
+{% for t in teachers %}<option value="{{ t.id }}">{{ t.name }} - {{ t.email }}</option>{% endfor %}
+</select>
+<select id="branchSelectAssign" name="branch_id" placeholder="Search branch..." class="mt-2">
+{% for b in branches %}<option value="{{ b.id }}">{{ b.branch_name }}</option>{% endfor %}
+</select>
+<button class="btn btn-warning w-100 rounded-pill text-dark fw-bold mt-2"><i class="bi bi-diagram-3"></i> Assign Branch (All Labs)</button>
+</form>
+<label class="small fw-bold text-muted">Assign Single Lab</label>
+<form id="assignLabForm">
+<select id="teacherSelect2" name="teacher_id" placeholder="Search teacher...">
+{% for t in teachers %}<option value="{{ t.id }}">{{ t.name }} - {{ t.email }}</option>{% endfor %}
+</select>
+<select id="labSelectAssign" name="lab_id" placeholder="Search lab..." class="mt-2">
+{% for l in labs %}<option value="{{ l.id }}">{{ l.lab_name }}</option>{% endfor %}
+</select>
+<button class="btn btn-outline-warning w-100 rounded-pill text-dark fw-bold mt-2">Assign Single Lab</button>
+</form>
+<div id="assignMsg" class="mt-2 small fw-bold"></div>
+</div>
+</div>
+
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+<script>
+document.querySelectorAll('select').forEach(el=>{
+  new TomSelect(el,{create:false,maxOptions:100,maxItems:1,plugins:['dropdown_input'],dropdownParent:'body'});
+});
+
+function previewPhoto(input){
+  if(input.files && input.files[0]){
+    const reader = new FileReader();
+    reader.onload = e=>{
+      const img = document.getElementById('previewImg');
+      img.src = e.target.result;
+      img.style.display='block';
+    }
+    reader.readAsDataURL(input.files[0]);
+  }
+}
+
+async function postForm(url, form, msgId){
+  const data = Object.fromEntries(new FormData(form).entries());
+  const btn = form.querySelector('button'); const old = btn.innerHTML; btn.innerHTML = 'Processing...'; btn.disabled=true;
+  const res = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
+  const j = await res.json();
+  const el = document.getElementById(msgId);
+  el.innerText = j.message; el.style.color = j.success ? '#16a34a' : '#dc2626';
+  btn.innerHTML = old; btn.disabled=false;
+  if(j.success) setTimeout(()=>location.reload(), 800);
+}
+
+// Equipment form with photo - FormData
+document.getElementById('eqForm').onsubmit = async e=>{
+  e.preventDefault();
+  const form = e.target;
+  const formData = new FormData(form);
+  const btn = form.querySelector('button'); const old = btn.innerHTML; btn.innerHTML='Uploading...'; btn.disabled=true;
+  const res = await fetch('/api/equipment/add', {method:'POST', body: formData});
+  const j = await res.json();
+  const el = document.getElementById('eqMsg');
+  el.innerText = j.message; el.style.color = j.success ? '#16a34a' : '#dc2626';
+  btn.innerHTML=old; btn.disabled=false;
+  if(j.success) setTimeout(()=>location.reload(), 800);
+}
+
+document.getElementById('branchForm').onsubmit = e=>{e.preventDefault(); postForm('/api/branches', e.target, 'branchMsg')};
+document.getElementById('labForm').onsubmit = e=>{e.preventDefault(); postForm('/api/labs/add', e.target, 'labMsg')};
+document.getElementById('assignBranchForm').onsubmit = e=>{e.preventDefault(); postForm('/api/assign/branch', e.target, 'assignMsg')};
+document.getElementById('assignLabForm').onsubmit = e=>{e.preventDefault(); postForm('/api/assign/lab', e.target, 'assignMsg')};
+</script>
+</body>
+</html>
