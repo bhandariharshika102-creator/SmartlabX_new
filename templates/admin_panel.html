@@ -132,13 +132,26 @@ function previewPhoto(input){
 
 async function postForm(url, form, msgId){
   const data = Object.fromEntries(new FormData(form).entries());
-  const btn = form.querySelector('button'); const old = btn.innerHTML; btn.innerHTML = 'Processing...'; btn.disabled=true;
-  const res = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
-  const j = await res.json();
+  const btn = form.querySelector('button'); 
+  const old = btn.innerHTML; 
+  btn.innerHTML = 'Processing...'; btn.disabled=true;
   const el = document.getElementById(msgId);
-  el.innerText = j.message; el.style.color = j.success ? '#16a34a' : '#dc2626';
-  btn.innerHTML = old; btn.disabled=false;
-  if(j.success) setTimeout(()=>location.reload(), 800);
+  try{
+    const res = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
+    const text = await res.text();
+    console.log("SERVER REPLY:", text);
+    let j;
+    try{ j = JSON.parse(text); } catch(e){ j = {success:false, message:"Server Error: " + text.slice(0,100)}; }
+    el.innerText = j.message || "Done"; 
+    el.style.color = j.success ? '#16a34a' : '#dc2626';
+    if(j.success) setTimeout(()=>location.reload(), 800);
+  }catch(err){
+    console.log(err);
+    el.innerText = "Network Error: " + err.message;
+    el.style.color = '#dc2626';
+  } finally {
+    btn.innerHTML = old; btn.disabled=false;
+  }
 }
 
 // Equipment form with photo - FormData
