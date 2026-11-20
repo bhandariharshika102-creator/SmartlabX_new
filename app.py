@@ -477,22 +477,53 @@ def api_teachers_list():
 
 @app.route("/api/assign/branch", methods=['POST'])
 def assign_branch():
-    if not is_admin(): return jsonify({"success": False, "message": "Admin only"}), 403
-    data=request.get_json(); conn=get_db_connection(); cur=conn.cursor()
-    cur.execute("INSERT INTO teacher_branch_assignments (teacher_id, branch_id, assigned_by) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE assigned_by=%s",
-                (data.get("teacher_id"), data.get("branch_id"), session.get('user_id'), session.get('user_id')))
-    cur.execute("SELECT id FROM labs WHERE branch_id=%s", (data.get("branch_id"),)); labs=cur.fetchall()
-    for lab in labs:
-        cur.execute("INSERT INTO teacher_lab_assignments (teacher_id, lab_id, assigned_by) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE assigned_by=%s",
-                    (data.get("teacher_id"), lab[0], session.get('user_id'), session.get('user_id')))
-    conn.commit(); conn.close(); return jsonify({"success": True, "message": "Branch + all its labs assigned to teacher!"})
+    if not is_admin():
+        return jsonify({"success": False, "message": "Admin only"}), 403
+    try:
+        data = request.get_json() or {}
+        teacher_id = data.get("teacher_id")
+        branch_id = data.get("branch_id")
+        print("ASSIGN BRANCH DATA:", data) # Render Logs me dikhega
+        if not teacher_id or not branch_id:
+            return jsonify({"success": False, "message": "Teacher aur Branch select karo!"}), 400
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("INSERT INTO teacher_branch_assignments (teacher_id, branch_id, assigned_by) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE assigned_by=%s",
+                    (int(teacher_id), int(branch_id), session.get('user_id'), session.get('user_id')))
+        cur.execute("SELECT id FROM labs WHERE branch_id=%s", (int(branch_id),))
+        labs = cur.fetchall()
+        for lab in labs:
+            lab_id = lab[0] if isinstance(lab, tuple) else lab.get('id')
+            cur.execute("INSERT INTO teacher_lab_assignments (teacher_id, lab_id, assigned_by) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE assigned_by=%s",
+                        (int(teacher_id), int(lab_id), session.get('user_id'), session.get('user_id')))
+        conn.commit(); conn.close()
+        return jsonify({"success": True, "message": "Branch + all its labs assigned to teacher!"})
+    except Exception as e:
+        print("ASSIGN BRANCH ERROR:", e)
+        import traceback; traceback.print_exc()
+        return jsonify({"success": False, "message": "Assign Error: " + str(e)}), 500
 
 @app.route("/api/assign/lab", methods=['POST'])
 def assign_lab():
-    if not is_admin(): return jsonify({"success": False, "message": "Admin only"}), 403
-    data=request.get_json(); conn=get_db_connection(); cur=conn.cursor()
-    cur.execute("INSERT INTO teacher_lab_assignments (teacher_id, lab_id, assigned_by) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE assigned_by=%s",
-                (data.get("teacher_id"), data.get("lab_id"), session.get('user_id'), session.get('user_id')))
+    if not is_admin():
+        return jsonify({"success": False, "message": "Admin only"}), 403
+    try:
+        data = request.get_json() or {}
+        teacher_id = data.get("teacher_id")
+        lab_id = data.get("lab_id")
+        print("ASSIGN LAB DATA:", data) # Render Logs me dikhega
+        if not teacher_id or not lab_id:
+            return jsonify({"success": False, "message": "Teacher aur Lab select karo!"}), 400
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("INSERT INTO teacher_lab_assignments (teacher_id, lab_id, assigned_by) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE assigned_by=%s",
+                    (int(teacher_id), int(lab_id), session.get('user_id'), session.get('user_id')))
+        conn.commit(); conn.close()
+        return jsonify({"success": True, "message": "Lab assigned to teacher!"})
+    except Exception as e:
+        print("ASSIGN LAB ERROR:", e)
+        import traceback; traceback.print_exc()
+        return jsonify({"success": False, "message": "Assign Error: " + str(e)}), 500
     conn.commit(); conn.close(); return jsonify({"success": True, "message": "Lab assigned to teacher!"})
 
 @app.route('/api/code/run', methods=['POST'])
