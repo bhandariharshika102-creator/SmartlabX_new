@@ -198,7 +198,7 @@ def dashboard_page():
 def admin_panel_page():
     if not login_required() or not is_admin(): return "Admin access only", 403
     conn = get_db_connection(); cur = conn.cursor(dictionary=True)
-    try: cur.execute("SELECT * FROM branch ORDER BY id"); branches = cur.fetchall()
+    try: cur.execute("SELECT * FROM branches ORDER BY id"); branches = cur.fetchall()
     except: branches = []
     try: cur.execute("SELECT * FROM labs ORDER BY id DESC"); labs = cur.fetchall()
     except: labs = []
