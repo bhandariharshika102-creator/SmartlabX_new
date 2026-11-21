@@ -446,12 +446,7 @@ def delete_team_member(member_id):
     cur.execute("DELETE FROM team_members WHERE id=%s", (member_id,))
     conn.commit(); conn.close()
     return jsonify({"success": True, "message": "Member Removed"})
-@app.route("/api/teams/<int:member_id>", methods=['DELETE'])
-def delete_team_member(member_id):
-    conn = get_db_connection(); cur = conn.cursor()
-    cur.execute("DELETE FROM team_members WHERE id=%s", (member_id,))
-    conn.commit(); conn.close()
-    return jsonify({"success": True, "message": "Member Removed"})
+
 # ============ 6. CRUD APIs ============
 # ============ FIXED - BRANCH + LAB ============
 @app.route("/api/branches", methods=['POST'])
