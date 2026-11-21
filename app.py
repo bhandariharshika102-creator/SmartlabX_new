@@ -263,7 +263,7 @@ def teacher_dashboard_page():
     labs_branch = cur.fetchall()
     conn.close()
 
-    return render_template("teacher_dashboard.html", user_name=session.get("user_name"), assigned_labs=list(all_labs))
+    return render_template("teacher_dashboard.html", user_name=session.get("user_name"))
 
 @app.route("/student-dashboard")
 def student_dashboard_page():
