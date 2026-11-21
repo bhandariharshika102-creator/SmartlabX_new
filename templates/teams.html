@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Secret Team Management - SmartLabX</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif}
+body{background:#0f172a;padding:20px}
+.top{display:flex;gap:10px;margin-bottom:15px}
+.top a{background:#1e293b;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;font-size:13px}
+.top a.active{background:#4f46e5}
+.card{background:linear-gradient(135deg,#4f46e5,#7c3aed);padding:22px;border-radius:14px;color:white;max-width:700px;margin:0 auto}
+.card h2{font-size:19px;margin-bottom:6px}
+.card p{font-size:12.5px;opacity:0.9;margin-bottom:15px}
+.card input{width:100%;padding:11px 12px;border:none;border-radius:8px;margin-bottom:10px;font-size:13px;outline:none}
+.btn{background:white;color:#4f46e5;border:none;padding:10px 16px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px}
+.btn:hover{background:#eef2ff}
+.status{background:rgba(0,0,0,0.2);padding:10px 12px;border-radius:8px;font-size:12px;margin-top:15px}
+.list{background:white;color:#1e293b;margin-top:15px;border-radius:10px;padding:10px;max-height:300px;overflow-y:auto}
+.member{display:flex;justify-content:space-between;align-items:center;padding:10px;border-bottom:1px solid #eef2f7}
+.member:last-child{border-bottom:none}
+.member b{font-size:13px}
+.member span{font-size:11px;color:#64748b}
+.del-btn{background:#fee2e2;color:#dc2626;border:none;padding:5px 10px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600}
+.msg{font-size:12px;margin-top:10px;font-weight:600;display:none}
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="/codecollab"><i class="fa-solid fa-code"></i> CodeColab</a>
+  <a href="/teams" class="active"><i class="fa-solid fa-user-secret"></i> Secret Team Management</a>
+</div>
+
+<div class="card">
+  <h2><i class="fa-solid fa-shield-halved"></i> Secret Team Management</h2>
+  <p>Manage your team secretly from here. Students will not be able to see this module.</p>
+
+  <input id="memberName" type="text" placeholder="Enter Member Name e.g. Maya">
+  <input id="memberRole" type="text" placeholder="Enter Role e.g. Frontend">
+
+  <button class="btn" id="addBtn" onclick="addMember()">+ Add to Team</button>
+  <p id="msg" class="msg"></p>
+
+  <div class="status" id="statusText">Team Members: 0 | Status: Secret Mode ON</div>
+
+  <div class="list" id="teamList">
+    <p style="text-align:center;color:#94a3b8;font-size:12px;padding:15px">No team members yet. Add your first member above.</p>
+  </div>
+</div>
+
+<script>
+async function loadTeam(){
+  try{
+    let res = await fetch('/api/teams');
+    let data = await res.json();
+    let list = document.getElementById('teamList');
+    document.getElementById('statusText').innerText = `Team Members: ${data.length} | Status: Secret Mode ON`;
+    if(data.length === 0){
+      list.innerHTML = '<p style="text-align:center;color:#94a3b8;font-size:12px;padding:15px">No team members yet. Add your first member above.</p>';
+      return;
+    }
+    list.innerHTML = "";
+    data.forEach(m => {
+      list.innerHTML += `<div class="member"><div><b>${m.name}</b><br><span>${m.role || 'Member'}</span></div><button class="del-btn" onclick="deleteMember(${m.id})">Remove</button></div>`;
+    });
+  }catch(e){ console.log("Load Error", e); }
+}
+
+async function addMember(){
+  let name = document.getElementById('memberName').value.trim();
+  let role = document.getElementById('memberRole').value.trim();
+  let msg = document.getElementById('msg');
+  let btn = document.getElementById('addBtn');
+
+  if(!name){
+    msg.style.display = 'block'; msg.style.color = '#fde68a';
+    msg.innerText = 'Please enter Member Name!';
+    return;
+  }
+
+  btn.disabled = true; btn.innerText = 'Adding...';
+  try{
+    let res = await fetch('/api/teams', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({name, role})
+    });
+    let data = await res.json();
+    if(data.success){
+      msg.style.display = 'block'; msg.style.color = '#bbf7d0';
+      msg.innerText = 'Member Added Successfully!';
+      document.getElementById('memberName').value = '';
+      document.getElementById('memberRole').value = '';
+      loadTeam();
+    } else {
+      msg.style.display = 'block'; msg.style.color = '#fde68a';
+      msg.innerText = data.message || 'Failed to add member!';
+    }
+  }catch(e){
+    msg.style.display = 'block'; msg.style.color = '#fde68a';
+    msg.innerText = 'Server Error! Please check if API is added in app.py';
+  }
+  btn.disabled = false; btn.innerText = '+ Add to Team';
+}
+
+async function deleteMember(id){
+  if(!confirm('Remove this member?')) return;
+  await fetch(`/api/teams/${id}`, {method:'DELETE'});
+  loadTeam();
+}
+
+loadTeam();
+</script>
+</body>
+</html>
