@@ -419,6 +419,31 @@ def complaints_status(cid):
     cur.execute("UPDATE complaints SET status=%s WHERE id=%s", (data.get('status'), cid))
     conn.commit(); conn.close()
     return jsonify({"success": True})
+    # ============ TEAMS API - SECRET TEAM MANAGEMENT ============
+@app.route("/api/teams", methods=['GET','POST'])
+def api_teams():
+    conn = get_db_connection(); cur = conn.cursor()
+    if request.method == 'POST':
+        data = request.get_json() or request.form
+        name = (data.get('name') or "").strip()
+        role = (data.get('role') or "").strip()
+        if not name:
+            conn.close()
+            return jsonify({"success": False, "message": "Name is required!"}), 400
+        cur.execute("INSERT INTO team_members (name, role, added_by) VALUES (%s,%s,%s)",
+                    (name, role, session.get('user_id')))
+        conn.commit(); conn.close()
+        return jsonify({"success": True, "message": "Member Added Successfully!"})
+    cur.execute("SELECT * FROM team_members ORDER BY id DESC")
+    rows = cur.fetchall(); conn.close()
+    return jsonify(rows)
+
+@app.route("/api/teams/<int:member_id>", methods=['DELETE'])
+def delete_team_member(member_id):
+    conn = get_db_connection(); cur = conn.cursor()
+    cur.execute("DELETE FROM team_members WHERE id=%s", (member_id,))
+    conn.commit(); conn.close()
+    return jsonify({"success": True, "message": "Member Removed"})
 # ============ 6. CRUD APIs ============
 # ============ FIXED - BRANCH + LAB ============
 @app.route("/api/branches", methods=['POST'])
