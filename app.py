@@ -108,11 +108,6 @@ def register_page():
 @app.route("/logout")
 def logout(): session.clear(); return redirect(url_for("login_page"))
 
-@app.route("/forgot-password")
-def forgot_password_page(): return render_template("forgot_password.html")
-
-@app.route("/reset-password/<token>")
-def reset_password_page(token): return render_template("reset_password.html", token=token)
 
 # ============ AUTH APIs ============
 @app.route("/api/test")
