@@ -1,7 +1,14 @@
 import os
 import pymysql
 import cloudinary
+import smtplib
+from email.mime.text import MIMEText
+import random
 
+# Apna Gmail Yahan Dalo
+SENDER_EMAIL = "your.email@gmail.com"
+SENDER_APP_PASSWORD = "xxxx xxxx xxxx xxxx" # Gmail -> App from password
+otp_storage = {}
 def get_db():
     return pymysql.connect(
         host=os.environ.get("TIDB_HOST"),
@@ -38,7 +45,7 @@ def is_teacher(): return str(session.get("user_role","")).lower() == "teacher"
 def is_student(): return str(session.get("user_role","")).lower() == "student"
 
 def ensure_tables():
-    conn = get_db_connection()
+    conn = get_db_connection
     if not conn: return
     try:
         cur = conn.cursor()
@@ -148,33 +155,47 @@ def login_api():
 @app.route("/api/forgot-password", methods=['POST'])
 def forgot_password_api():
     data = request.get_json(); email = data.get("email","").strip().lower()
-    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    conn = get_db_connection(); cur = conn.cursor()
     cur.execute("SELECT id FROM user WHERE LOWER(email)=%s", (email,)); user = cur.fetchone()
-    if user:
-        token = secrets.token_urlsafe(32)
-        token_hash = hashlib.sha256(token.encode()).hexdigest()
-        expires = datetime.now() + timedelta(minutes=15)
-        cur.execute("DELETE FROM password_reset_tokens WHERE user_id=%s", (user["id"],))
-        cur.execute("INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (%s,%s,%s)", (user["id"], token_hash, expires))
-        reset_link = url_for("reset_password_page", token=token, _external=True)
-        print(f"\n=== PASSWORD RESET LINK for {email} ===\n{reset_link}\n")
-        conn.commit()
     conn.close()
-    return jsonify({"success": True, "message": "If email exists, reset link printed in terminal"})
+    if not user:
+        return jsonify({"success": False, "message": "Email Not Registered"}), 404
 
-@app.route("/api/reset-password", methods=['POST'])
-def reset_password_api():
-    data = request.get_json(); token = data.get("token",""); new_pass = data.get("password","")
-    if not token or not new_pass: return jsonify({"success": False, "message": "Token & password required"}), 400
-    token_hash = hashlib.sha256(token.encode()).hexdigest()
-    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
-    cur.execute("SELECT id, user_id FROM password_reset_tokens WHERE token_hash=%s AND used=0 AND expires_at > NOW()", (token_hash,))
-    rec = cur.fetchone()
-    if not rec: conn.close(); return jsonify({"success": False, "message": "Invalid or expired link"}), 400
-    cur.execute("UPDATE user SET password=%s WHERE id=%s", (generate_password_hash(new_pass), rec["user_id"]))
-    cur.execute("UPDATE password_reset_tokens SET used=1 WHERE user_id=%s", (rec["user_id"],))
+    # 6-digit OTP banao
+    otp = str(random.randint(100000, 999999))
+    otp_storage[email] = otp
+    print(f"OTP for {email} is {otp}") # Demo ke liye Terminal me bhi dikhega
+
+    # Email Bhejo
+    try:
+        msg = MIMEText(f"Hello,\n\nYour SmartLabX Password Reset OTP is: {otp}\n\nYe valid for 5 minutes.\n\n- Team SmartLabX")
+        msg['Subject'] = "SmartLabX - Password Reset OTP : " + otp
+        msg['From'] = SENDER_EMAIL
+        msg['To'] = email
+        server = smtplib.SMTP('smtp.gmail.com', 587)
+        server.starttls()
+        server.login(SENDER_EMAIL, SENDER_APP_PASSWORD)
+        server.send_message(msg)
+        server.quit()
+        return jsonify({"success": True, "message": "OTP is send to your email"})
+    except Exception as e:
+        print("Email Error:", e)
+        # Agar Gmail setup nahi hua to bhi OTP Terminal se kaam chal jayega
+        return jsonify({"success": True, "message": f"error in email setup show terminal: {otp}"})
+
+@app.route("/api/forgot/verify-otp", methods=['POST'])
+def verify_otp_api():
+    data = request.get_json()
+    email = data.get("email","").strip().lower()
+    otp = str(data.get("otp",""))
+    new_password = data.get("new_password") or data.get("password")
+    if otp_storage.get(email) != otp:
+        return jsonify({"success": False, "message": "Wrong OTP!"}), 400
+    conn = get_db_connection(); cur = conn.cursor()
+    cur.execute("UPDATE user SET password=%s WHERE LOWER(email)=%s", (generate_password_hash(new_password), email))
     conn.commit(); conn.close()
-    return jsonify({"success": True, "message": "Password changed! Login now", "redirect": "/login"})
+    del otp_storage[email]
+    return jsonify({"success": True, "message": "Password Changed! Login Now", "redirect": "/login"})
 
 # ============ 2. DASHBOARDS ============
 @app.route("/dashboard")
@@ -356,7 +377,48 @@ def complaints_page():
 def teams_page():
     if not login_required(): return redirect(url_for("login_page"))
     return render_template("teams.html", user_name=session.get("user_name"))
+# ============ 5.5 MAINTENANCE + COMPLAINTS - STUDENT -> ADMIN REAL TIME ============
+@app.route("/api/maintenance", methods=['GET','POST'])
+def api_maintenance():
+    conn = get_db_connection(); cur = conn.cursor()
+    if request.method == 'POST':
+        data = request.get_json() or request.form
+        cur.execute("INSERT INTO maintenance (student_name, student_email, equipment, lab, priority, issue_type, problem, status) VALUES (%s,%s,%s,%s,%s,%s,%s,'Pending')",
+                    (session.get('user_name','Student'), session.get('user_email',''), data.get('equipment'), data.get('lab'), data.get('priority','Medium'), data.get('issue') or data.get('issue_type','Hardware Failure'), data.get('problem')))
+        conn.commit(); conn.close()
+        return jsonify({"success": True, "message": "Request Sent to Admin!"})
+    cur.execute("SELECT * FROM maintenance ORDER BY id DESC")
+    rows = cur.fetchall(); conn.close()
+    return jsonify(rows)
 
+@app.route("/api/maintenance/<int:mid>/status", methods=['POST'])
+def maintenance_status(mid):
+    data = request.get_json() or {}
+    conn = get_db_connection(); cur = conn.cursor()
+    cur.execute("UPDATE maintenance SET status=%s WHERE id=%s", (data.get('status'), mid))
+    conn.commit(); conn.close()
+    return jsonify({"success": True})
+
+@app.route("/api/complaints", methods=['GET','POST'])
+def api_complaints():
+    conn = get_db_connection(); cur = conn.cursor()
+    if request.method == 'POST':
+        data = request.get_json() or request.form
+        cur.execute("INSERT INTO complaints (student_name, lab, problem, status) VALUES (%s,%s,%s,'Pending')",
+                    (session.get('user_name','Student'), data.get('lab'), data.get('problem')))
+        conn.commit(); conn.close()
+        return jsonify({"success": True})
+    cur.execute("SELECT * FROM complaints ORDER BY id DESC")
+    rows = cur.fetchall(); conn.close()
+    return jsonify(rows)
+
+@app.route("/api/complaints/<int:cid>/status", methods=['POST'])
+def complaints_status(cid):
+    data = request.get_json() or {}
+    conn = get_db_connection(); cur = conn.cursor()
+    cur.execute("UPDATE complaints SET status=%s WHERE id=%s", (data.get('status'), cid))
+    conn.commit(); conn.close()
+    return jsonify({"success": True})
 # ============ 6. CRUD APIs ============
 # ============ FIXED - BRANCH + LAB ============
 @app.route("/api/branches", methods=['POST'])
