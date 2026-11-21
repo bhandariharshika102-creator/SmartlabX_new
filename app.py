@@ -4,24 +4,27 @@ import cloudinary
 import smtplib
 from email.mime.text import MIMEText
 import random
-import requests, threading
+import urllib.request, json, threading
+RESEND_API_KEY = " re_PVKbUBJd_3z1eeFPD36n8SCvmW9yheJRs "# <-- Step 2 wali key
 
-RESEND_API_KEY = "re_PVKbUBJd_3z1eeFPD36n8SCvmW9yheJRs"  # <-- Step 2 wali key
 
 def send_email_background(to_email, otp):
     try:
-        res = requests.post(
+        data = json.dumps({
+            "from": "SmartLabX <onboarding@resend.dev>",
+            "to": [to_email],
+            "subject": f"SmartLabX - Your OTP is {otp}",
+            "html": f"<h2>Your OTP is: {otp}</h2><p>Ye OTP 5 minute ke liye valid hai. Kisi ko mat batana.</p>"
+        }).encode('utf-8')
+        
+        req = urllib.request.Request(
             "https://api.resend.com/emails",
+            data=data,
             headers={"Authorization": f"Bearer {RESEND_API_KEY}", "Content-Type": "application/json"},
-            json={
-                "from": "SmartLabX <onboarding@resend.dev>",
-                "to": [to_email],
-                "subject": f"SmartLabX - Your OTP is {otp}",
-                "html": f"<h2>Your OTP is: {otp}</h2><p>Ye OTP 5 minute ke liye valid hai. Kisi ko mat batana.</p>"
-            },
-            timeout=10
+            method="POST"
         )
-        print(f"Resend Result: {res.status_code} {res.text}", flush=True)
+        with urllib.request.urlopen(req, timeout=10) as res:
+            print(f"Resend Result: {res.status} {res.read()}", flush=True)
     except Exception as e:
         print(f"Email Failed: {e}", flush=True)
 
@@ -165,12 +168,7 @@ def login_api():
     return jsonify({"success": True, "message": "Login success", "redirect": url_for("dashboard_page")})
 
 # ============ FORGOT PASSWORD - FINAL FIX - OTP TO EMAIL ============
-import random, smtplib
-from email.mime.text import MIMEText
 
-SENDER_EMAIL = "bhandariharshika00@gmail.com"  # <-- Your Gmail here
-SENDER_APP_PASSWORD = "xxxx xxxx xxxx xxxx"  # <-- Gmail App Password here
-otp_storage = {}
 
 @app.route("/forgot-password")
 def forgot_password_page():
@@ -195,23 +193,9 @@ def forgot_password_api():
         otp_storage[email] = otp
         print(f"OTP for {email} is {otp}", flush=True)
 
-        # Try to send real email
-        try:
-            msg = MIMEText(f"Hello,\n\nYour SmartLabX Password Reset OTP is: {otp}\n\nThis OTP is valid for 5 minutes. Do not share it with anyone.\n\n- Team SmartLabX")
-            msg['Subject'] = "SmartLabX - Password Reset OTP : " + otp
-            msg['From'] = SENDER_EMAIL
-            msg['To'] = email
-            server = smtplib.SMTP('smtp.gmail.com', 587)
-            server.starttls()
-            server.login(SENDER_EMAIL, SENDER_APP_PASSWORD)
-            server.send_message(msg)
-            server.quit()
-            return jsonify({"success": True, "message": "OTP sent to your Email!"})
-        except Exception as e:
-            print("Email Send Failed:", e, flush=True)
-            # For Demo / Presentation - still allow login with OTP from Render Logs
-            return jsonify({"success": True, "message": "Email service is not configured. Please check Render Logs for OTP."})
-
+       # Resend se bhejo - background me
+threading.Thread(target=send_email_background, args=(email, otp), daemon=True).start()
+return jsonify({"success": True, "message": "OTP sent to your Email!"})
     except Exception as e:
         print("FORGOT ERROR:", e, flush=True)
         import traceback; traceback.print_exc()
