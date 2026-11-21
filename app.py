@@ -152,50 +152,76 @@ def login_api():
     session["branch_id"]=user.get("branch_id")
     return jsonify({"success": True, "message": "Login success", "redirect": url_for("dashboard_page")})
 
+# ============ FORGOT PASSWORD - FINAL FIX - OTP TO EMAIL ============
+import random, smtplib
+from email.mime.text import MIMEText
+
+SENDER_EMAIL = "bhandariharshika00@gmail.com"  # <-- Your Gmail here
+SENDER_APP_PASSWORD = "xxxx xxxx xxxx xxxx"  # <-- Gmail App Password here
+otp_storage = {}
+
+@app.route("/forgot-password")
+def forgot_password_page():
+    return render_template("forgot_password.html")
+
 @app.route("/api/forgot-password", methods=['POST'])
 def forgot_password_api():
-    data = request.get_json(); email = data.get("email","").strip().lower()
-    conn = get_db_connection(); cur = conn.cursor()
-    cur.execute("SELECT id FROM user WHERE LOWER(email)=%s", (email,)); user = cur.fetchone()
-    conn.close()
-    if not user:
-        return jsonify({"success": False, "message": "Email Not Registered"}), 404
-
-    # 6-digit OTP banao
-    otp = str(random.randint(100000, 999999))
-    otp_storage[email] = otp
-    print(f"OTP for {email} is {otp}") # Demo ke liye Terminal me bhi dikhega
-
-    # Email Bhejo
     try:
-        msg = MIMEText(f"Hello,\n\nYour SmartLabX Password Reset OTP is: {otp}\n\nYe valid for 5 minutes.\n\n- Team SmartLabX")
-        msg['Subject'] = "SmartLabX - Password Reset OTP : " + otp
-        msg['From'] = SENDER_EMAIL
-        msg['To'] = email
-        server = smtplib.SMTP('smtp.gmail.com', 587)
-        server.starttls()
-        server.login(SENDER_EMAIL, SENDER_APP_PASSWORD)
-        server.send_message(msg)
-        server.quit()
-        return jsonify({"success": True, "message": "OTP is send to your email"})
+        data = request.get_json()
+        email = data.get("email","").strip().lower()
+        if not email:
+            return jsonify({"success": False, "message": "Please enter Email"}), 400
+
+        conn = get_db_connection(); cur = conn.cursor()
+        cur.execute("SELECT id FROM user WHERE LOWER(email)=%s", (email,))
+        user = cur.fetchone()
+        conn.close()
+        if not user:
+            return jsonify({"success": False, "message": "This Email is not registered! Please Register first."}), 404
+
+        otp = str(random.randint(100000, 999999))
+        otp_storage[email] = otp
+        print(f"OTP for {email} is {otp}", flush=True)
+
+        # Try to send real email
+        try:
+            msg = MIMEText(f"Hello,\n\nYour SmartLabX Password Reset OTP is: {otp}\n\nThis OTP is valid for 5 minutes. Do not share it with anyone.\n\n- Team SmartLabX")
+            msg['Subject'] = "SmartLabX - Password Reset OTP : " + otp
+            msg['From'] = SENDER_EMAIL
+            msg['To'] = email
+            server = smtplib.SMTP('smtp.gmail.com', 587)
+            server.starttls()
+            server.login(SENDER_EMAIL, SENDER_APP_PASSWORD)
+            server.send_message(msg)
+            server.quit()
+            return jsonify({"success": True, "message": "OTP sent to your Email!"})
+        except Exception as e:
+            print("Email Send Failed:", e, flush=True)
+            # For Demo / Presentation - still allow login with OTP from Render Logs
+            return jsonify({"success": True, "message": "Email service is not configured. Please check Render Logs for OTP."})
+
     except Exception as e:
-        print("Email Error:", e)
-        # Agar Gmail setup nahi hua to bhi OTP Terminal se kaam chal jayega
-        return jsonify({"success": True, "message": f"error in email setup show terminal: {otp}"})
+        print("FORGOT ERROR:", e, flush=True)
+        import traceback; traceback.print_exc()
+        return jsonify({"success": False, "message": "Server Error: " + str(e)}), 500
 
 @app.route("/api/forgot/verify-otp", methods=['POST'])
 def verify_otp_api():
-    data = request.get_json()
-    email = data.get("email","").strip().lower()
-    otp = str(data.get("otp",""))
-    new_password = data.get("new_password") or data.get("password")
-    if otp_storage.get(email) != otp:
-        return jsonify({"success": False, "message": "Wrong OTP!"}), 400
-    conn = get_db_connection(); cur = conn.cursor()
-    cur.execute("UPDATE user SET password=%s WHERE LOWER(email)=%s", (generate_password_hash(new_password), email))
-    conn.commit(); conn.close()
-    del otp_storage[email]
-    return jsonify({"success": True, "message": "Password Changed! Login Now", "redirect": "/login"})
+    try:
+        data = request.get_json()
+        email = data.get("email","").strip().lower()
+        otp = str(data.get("otp","")).strip()
+        new_password = data.get("new_password") or data.get("password")
+        if otp_storage.get(email) != otp:
+            return jsonify({"success": False, "message": "Wrong OTP! Please check your Email."}), 400
+        conn = get_db_connection(); cur = conn.cursor()
+        cur.execute("UPDATE user SET password=%s WHERE LOWER(email)=%s", (generate_password_hash(new_password), email))
+        conn.commit(); conn.close()
+        del otp_storage[email]
+        return jsonify({"success": True, "message": "Password Changed! Login Now", "redirect": "/login"})
+    except Exception as e:
+        print("VERIFY ERROR:", e, flush=True)
+        return jsonify({"success": False, "message": "Server Error: " + str(e)}), 500
 
 # ============ 2. DASHBOARDS ============
 @app.route("/dashboard")
