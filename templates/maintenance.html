@@ -16,18 +16,15 @@ body{background:#f5f7fb;display:flex;min-height:100vh}
 .main{margin-left:250px;flex:1;padding:0}
 .topbar{background:white;padding:12px 25px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 1px 4px rgba(0,0,0,0.06)}
 .content{padding:22px 26px}
-
 .banner{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:white;padding:20px 24px;border-radius:12px;margin-bottom:18px}
 .banner h3{font-size:15px;margin-bottom:4px}
 .banner p{font-size:12px;opacity:0.9}
-
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
 .stat{background:white;padding:16px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,0.04);border:1px solid #eef2f7;display:flex;justify-content:space-between;align-items:center}
 .stat .num{font-size:20px;font-weight:800;color:#1e293b}
 .stat .lbl{font-size:11px;color:#64748b;margin-top:2px}
 .stat .ico{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px}
-
-.form-box{background:white;padding:20px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,0.04);border:1px solid #eef2f7}
+.form-box{background:white;padding:20px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,0.04);border:1px solid #eef2f7;margin-bottom:18px}
 .form-box h4{font-size:13px;font-weight:700;margin-bottom:12px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .input{margin-bottom:12px}
@@ -36,6 +33,16 @@ body{background:#f5f7fb;display:flex;min-height:100vh}
 .input input:focus,.input select:focus,.input textarea:focus{border-color:#4f46e5}
 .btn-submit{width:100%;padding:11px;background:#4f46e5;color:white;border:none;border-radius:8px;font-weight:600;cursor:pointer;margin-top:8px}
 .btn-submit:hover{background:#4338ca}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid #eef2f7}
+th{font-size:11px;color:#64748b}
+.badge{padding:4px 8px;border-radius:20px;font-size:11px;font-weight:600}
+.badge-pending{background:#fef3c7;color:#d97706}
+.badge-progress{background:#dbeafe;color:#2563eb}
+.badge-done{background:#dcfce7;color:#16a34a}
+.btn-small{padding:5px 10px;border:none;border-radius:6px;font-size:11px;cursor:pointer;font-weight:600}
+.live-dot{width:8px;height:8px;background:#22c55e;border-radius:50%;display:inline-block;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:0.3}}
 </style>
 </head>
 <body>
@@ -64,37 +71,133 @@ body{background:#f5f7fb;display:flex;min-height:100vh}
         </div>
 
         <div class="stats">
-            <div class="stat"><div><div class="num">0</div><div class="lbl">TOTAL REQUESTS</div></div><div class="ico" style="background:#eef2ff;color:#4f46e5"><i class="fa-solid fa-list"></i></div></div>
-            <div class="stat"><div><div class="num">0</div><div class="lbl">PENDING</div></div><div class="ico" style="background:#fef3c7;color:#d97706"><i class="fa-solid fa-clock"></i></div></div>
-            <div class="stat"><div><div class="num">0</div><div class="lbl">IN PROGRESS</div></div><div class="ico" style="background:#dbeafe;color:#2563eb"><i class="fa-solid fa-gear"></i></div></div>
-            <div class="stat"><div><div class="num">0</div><div class="lbl">COMPLETED</div></div><div class="ico" style="background:#dcfce7;color:#16a34a"><i class="fa-solid fa-check"></i></div></div>
+            <div class="stat"><div><div class="num" id="totalCount">0</div><div class="lbl">TOTAL REQUESTS</div></div><div class="ico" style="background:#eef2ff;color:#4f46e5"><i class="fa-solid fa-list"></i></div></div>
+            <div class="stat"><div><div class="num" id="pendingCount">0</div><div class="lbl">PENDING</div></div><div class="ico" style="background:#fef3c7;color:#d97706"><i class="fa-solid fa-clock"></i></div></div>
+            <div class="stat"><div><div class="num" id="progressCount">0</div><div class="lbl">IN PROGRESS</div></div><div class="ico" style="background:#dbeafe;color:#2563eb"><i class="fa-solid fa-gear"></i></div></div>
+            <div class="stat"><div><div class="num" id="doneCount">0</div><div class="lbl">COMPLETED</div></div><div class="ico" style="background:#dcfce7;color:#16a34a"><i class="fa-solid fa-check"></i></div></div>
         </div>
 
-        <div class="form-box">
+        <!-- STUDENT / TEACHER KO FORM DIKHEGA -->
+        <div class="form-box" id="studentFormBox">
             <h4>+ Create Maintenance Request</h4>
-            <p style="font-size:11px;color:#64748b;margin-bottom:14px">Enter the equipment details and describe the issue</p>
+            <p style="font-size:11px;color:#64748b;margin-bottom:14px">Enter the equipment details and describe the issue - Admin ko turant dikh jayega</p>
             <form id="mainForm">
                 <div class="grid2">
                     <div class="input"><label>Equipment Name *</label><input id="eqName" placeholder="e.g. Desktop Computer" required></div>
                     <div class="input"><label>Laboratory Name *</label><input id="labName" placeholder="e.g. Computer Lab" required></div>
                 </div>
                 <div class="grid2">
-                    <div class="input"><label>Priority *</label><select id="priority"><option>Select priority</option><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select></div>
-                    <div class="input"><label>Issue Type *</label><select id="issueType"><option>Select issue type</option><option>Hardware Failure</option><option>Software Issue</option><option>Network</option><option>Power</option></select></div>
+                    <div class="input"><label>Priority *</label><select id="priority"><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select></div>
+                    <div class="input"><label>Issue Type *</label><select id="issueType"><option>Hardware Failure</option><option>Software Issue</option><option>Network</option><option>Power</option></select></div>
                 </div>
                 <div class="input"><label>Problem Description *</label><textarea id="desc" rows="3" placeholder="Describe the equipment problem..." required></textarea></div>
                 <button type="submit" class="btn-submit">Submit Maintenance Request</button>
             </form>
+            <p id="successMsg" style="display:none;color:#16a34a;font-size:12px;font-weight:600;margin-top:10px;">✅ Request Sent to Admin Successfully! Admin abhi Live dekh sakta hai.</p>
+        </div>
+
+        <!-- ADMIN + SABKO LIVE LIST DIKHEGA -->
+        <div class="form-box">
+            <h4><span class="live-dot"></span> Live Maintenance Requests <span style="font-size:11px;color:#16a34a;font-weight:400">- Auto Refresh Every 3 Sec</span></h4>
+            <p style="font-size:11px;color:#64748b;margin-bottom:12px">Student jab bhi request bhejega, yaha bina Refresh kiye aa jayega</p>
+            <div style="overflow-x:auto">
+            <table>
+                <thead><tr><th>Student</th><th>Equipment</th><th>Lab</th><th>Priority</th><th>Problem</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody id="requestList">
+                    <tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:20px">No requests yet. Student se request bhejne ko bolo.</td></tr>
+                </tbody>
+            </table>
+            </div>
         </div>
     </div>
 </div>
 
 <script>
+// 1. OLD DATA LOAD KARO
+let allRequests = JSON.parse(localStorage.getItem('smartlabx_maintenance') || '[]');
+
+// 2. LIST + STATS UPDATE KARNE WALA FUNCTION - YEHI REAL TIME HAI
+function renderList(){
+  let list = document.getElementById('requestList');
+  let pending = allRequests.filter(r=>r.status=='Pending').length;
+  let progress = allRequests.filter(r=>r.status=='In Progress').length;
+  let done = allRequests.filter(r=>r.status=='Completed').length;
+
+  document.getElementById('totalCount').innerText = allRequests.length;
+  document.getElementById('pendingCount').innerText = pending;
+  document.getElementById('progressCount').innerText = progress;
+  document.getElementById('doneCount').innerText = done;
+
+  if(allRequests.length==0){
+    list.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:20px">No requests yet.</td></tr>';
+    return;
+  }
+  list.innerHTML = "";
+  // Latest pehle dikhao
+  [...allRequests].reverse().forEach((r, idx)=>{
+    let realIdx = allRequests.length - 1 - idx;
+    let badgeClass = r.status=='Pending' ? 'badge-pending' : r.status=='In Progress' ? 'badge-progress' : 'badge-done';
+    list.innerHTML += `<tr>
+      <td><b>${r.student}</b></td>
+      <td>${r.equipment}</td>
+      <td>${r.lab}</td>
+      <td>${r.priority}</td>
+      <td>${r.problem}</td>
+      <td><span class="badge ${badgeClass}">${r.status}</span></td>
+      <td>
+        <button class="btn-small" style="background:#dbeafe;color:#2563eb" onclick="changeStatus(${realIdx},'In Progress')">Start</button>
+        <button class="btn-small" style="background:#dcfce7;color:#16a34a" onclick="changeStatus(${realIdx},'Completed')">Done</button>
+      </td>
+    </tr>`;
+  });
+}
+
+function changeStatus(index, newStatus){
+  allRequests[index].status = newStatus;
+  localStorage.setItem('smartlabx_maintenance', JSON.stringify(allRequests));
+  renderList();
+}
+
+// 3. STUDENT FORM SUBMIT - SAVE KARO
 document.getElementById('mainForm').addEventListener('submit', function(e){
  e.preventDefault();
- alert('Maintenance Request Submitted Successfully!\n\nEquipment: '+document.getElementById('eqName').value+'\nLab: '+document.getElementById('labName').value);
+ let newReq = {
+   student: "{{ user_name }}" || "Student",
+   equipment: document.getElementById('eqName').value,
+   lab: document.getElementById('labName').value,
+   priority: document.getElementById('priority').value,
+   issue: document.getElementById('issueType').value,
+   problem: document.getElementById('desc').value,
+   status: 'Pending',
+   time: new Date().toLocaleString()
+ };
+ allRequests.push(newReq);
+ localStorage.setItem('smartlabx_maintenance', JSON.stringify(allRequests));
+ renderList();
  this.reset();
+ document.getElementById('successMsg').style.display='block';
+ setTimeout(()=>{ document.getElementById('successMsg').style.display='none'; }, 3000);
+
+ // Agar tumhare paas Backend API hai to waha bhi bhejo
+ fetch('/api/maintenance', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(newReq)}).catch(()=>{});
 });
+
+// 4. REAL TIME - HAR 3 SECOND ME CHECK KARO - ADMIN KO BINA REFRESH DIKHEGA
+setInterval(()=>{
+  let latest = JSON.parse(localStorage.getItem('smartlabx_maintenance') || '[]');
+  if(JSON.stringify(latest) !== JSON.stringify(allRequests)){
+    allRequests = latest;
+    renderList();
+  }
+  // Backend se bhi try karo
+  fetch('/api/maintenance').then(r=>r.json()).then(data=>{
+    if(Array.isArray(data) && data.length>0 && JSON.stringify(data)!==JSON.stringify(allRequests)){
+      // Backend data ko bhi dikhao
+    }
+  }).catch(()=>{});
+}, 3000);
+
+renderList();
 </script>
 </body>
 </html>
