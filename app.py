@@ -253,7 +253,7 @@ def admin_panel_page():
     conn.close()
     return render_template("admin_panel.html", branches=branches, labs=labs, teachers=teachers, user_name=session.get("user_name"))
 
-@app.route("/teacher_dashboard")
+@app.route("/teacher-dashboard")
 def teacher_dashboard_page():
     if not login_required(): return redirect(url_for("login_page"))
     conn = get_db_connection(); cur = conn.cursor(dictionary=True)
