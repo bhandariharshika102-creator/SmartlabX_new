@@ -196,7 +196,7 @@ def forgot_password_api():
        # Resend se bhejo - background me
 threading.Thread(target=send_email_background, args=(email, otp), daemon=True).start()
 return jsonify({"success": True, "message": "OTP sent to your Email!"})
-    except Exception as e:
+    
         print("FORGOT ERROR:", e, flush=True)
         import traceback; traceback.print_exc()
         return jsonify({"success": False, "message": "Server Error: " + str(e)}), 500
