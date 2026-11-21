@@ -173,7 +173,6 @@ def login_api():
 @app.route("/forgot-password")
 def forgot_password_page():
     return render_template("forgot_password.html")
-
 @app.route("/api/forgot-password", methods=['POST'])
 def forgot_password_api():
     try:
@@ -182,7 +181,8 @@ def forgot_password_api():
         if not email:
             return jsonify({"success": False, "message": "Please enter Email"}), 400
 
-        conn = get_db_connection(); cur = conn.cursor()
+        conn = get_db_connection()
+        cur = conn.cursor()
         cur.execute("SELECT id FROM user WHERE LOWER(email)=%s", (email,))
         user = cur.fetchone()
         conn.close()
@@ -193,13 +193,16 @@ def forgot_password_api():
         otp_storage[email] = otp
         print(f"OTP for {email} is {otp}", flush=True)
 
-       # Resend se bhejo - background me
-threading.Thread(target=send_email_background, args=(email, otp), daemon=True).start()
-return jsonify({"success": True, "message": "OTP sent to your Email!"})
-    
+        threading.Thread(target=send_email_background, args=(email, otp), daemon=True).start()
+        return jsonify({"success": True, "message": "OTP sent to your Email!"})
+
+    except Exception as e:
         print("FORGOT ERROR:", e, flush=True)
         import traceback; traceback.print_exc()
         return jsonify({"success": False, "message": "Server Error: " + str(e)}), 500
+
+
+
 
 @app.route("/api/forgot/verify-otp", methods=['POST'])
 def verify_otp_api():
