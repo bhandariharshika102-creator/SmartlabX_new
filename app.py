@@ -4,10 +4,27 @@ import cloudinary
 import smtplib
 from email.mime.text import MIMEText
 import random
+import requests, threading
 
-# Apna Gmail Yahan Dalo
-SENDER_EMAIL = "your.email@gmail.com"
-SENDER_APP_PASSWORD = "xxxx xxxx xxxx xxxx" # Gmail -> App from password
+RESEND_API_KEY = "re_PVKbUBJd_3z1eeFPD36n8SCvmW9yheJRs"  # <-- Step 2 wali key
+
+def send_email_background(to_email, otp):
+    try:
+        res = requests.post(
+            "https://api.resend.com/emails",
+            headers={"Authorization": f"Bearer {RESEND_API_KEY}", "Content-Type": "application/json"},
+            json={
+                "from": "SmartLabX <onboarding@resend.dev>",
+                "to": [to_email],
+                "subject": f"SmartLabX - Your OTP is {otp}",
+                "html": f"<h2>Your OTP is: {otp}</h2><p>Ye OTP 5 minute ke liye valid hai. Kisi ko mat batana.</p>"
+            },
+            timeout=10
+        )
+        print(f"Resend Result: {res.status_code} {res.text}", flush=True)
+    except Exception as e:
+        print(f"Email Failed: {e}", flush=True)
+
 otp_storage = {}
 def get_db():
     return pymysql.connect(
