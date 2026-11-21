@@ -420,6 +420,8 @@ def complaints_status(cid):
     conn.commit(); conn.close()
     return jsonify({"success": True})
     # ============ TEAMS API - SECRET TEAM MANAGEMENT ============
+
+# ============ TEAMS API - SECRET TEAM MANAGEMENT ============
 @app.route("/api/teams", methods=['GET','POST'])
 def api_teams():
     conn = get_db_connection(); cur = conn.cursor()
@@ -438,6 +440,12 @@ def api_teams():
     rows = cur.fetchall(); conn.close()
     return jsonify(rows)
 
+@app.route("/api/teams/<int:member_id>", methods=['DELETE'])
+def delete_team_member(member_id):
+    conn = get_db_connection(); cur = conn.cursor()
+    cur.execute("DELETE FROM team_members WHERE id=%s", (member_id,))
+    conn.commit(); conn.close()
+    return jsonify({"success": True, "message": "Member Removed"})
 @app.route("/api/teams/<int:member_id>", methods=['DELETE'])
 def delete_team_member(member_id):
     conn = get_db_connection(); cur = conn.cursor()
