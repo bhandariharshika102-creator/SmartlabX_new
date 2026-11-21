@@ -262,7 +262,7 @@ def teacher_dashboard_page():
     cur.execute("SELECT l.* FROM labs l JOIN teacher_branch_assignments tba ON l.branch_id=tba.branch_id WHERE tba.teacher_id=%s", (session.get('user_id'),))
     labs_branch = cur.fetchall()
     conn.close()
-    all_labs = {l['id']: l for l in labs_lab + labs_branch}.values()
+
     return render_template("teacher_dashboard.html", user_name=session.get("user_name"), assigned_labs=list(all_labs))
 
 @app.route("/student-dashboard")
