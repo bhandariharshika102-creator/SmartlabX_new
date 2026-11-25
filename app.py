@@ -132,21 +132,28 @@ def logout(): session.clear(); return redirect(url_for("login_page"))
 # ============ AUTH APIs ============
 @app.route("/api/test")
 def test_api(): return jsonify({"success": True, "message": "SmartLabX Backend Running!"})
-
 @app.route('/api/register', methods=['POST'])
 def register_api():
     data = request.get_json()
     name = data.get('name'); email = data.get('email','').strip().lower()
-    password = data.get('password'); role = data.get('role','student').lower()
+    password = data.get('password')
     branch_id = data.get('branch_id')
-    if not name or not email or not password: return jsonify({"success": False, "message": "All fields required"}), 400
-    if role == 'student' and not branch_id: return jsonify({"success": False, "message": "Branch mandatory for student!"}), 400
+
+    # ===== FIX 1: Role ab user se nahi lenge =====
+    role = 'student'  # Sab Student hi banenge
+
+    if not name or not email or not password: 
+        return jsonify({"success": False, "message": "All fields required"}), 400
+    if not branch_id: 
+        return jsonify({"success": False, "message": "Branch mandatory for student!"}), 400
+
     conn = get_db_connection(); cur = conn.cursor(dictionary=True)
     cur.execute("SELECT id FROM user WHERE LOWER(email)=%s", (email,))
-    if cur.fetchone(): conn.close(); return jsonify({"success": False, "message": "User already exists!"}), 400
+    if cur.fetchone(): 
+        conn.close(); return jsonify({"success": False, "message": "User already exists!"}), 400
     cur = conn.cursor()
     cur.execute("INSERT INTO user (name, email, password, role, branch_id) VALUES (%s,%s,%s,%s,%s)",
-                (name, email, generate_password_hash(password), role, branch_id if branch_id else None))
+                (name, email, generate_password_hash(password), role, branch_id))
     conn.commit(); conn.close()
     return jsonify({"success": True, "message": "Account created! Please login", "redirect": "/login"})
 
@@ -697,6 +704,32 @@ def api_my_labs():
     try: cur.execute("SELECT * FROM labs WHERE branch_id=%s ORDER BY id DESC", (str(branch_id),)); labs = cur.fetchall()
     except: labs = []
     conn.close(); return jsonify(labs)
+# ===== ADMIN SE TEACHER BANANE WALA API =====
+@app.route("/api/create-teacher", methods=['POST'])
+def create_teacher():
+    # Sirf Admin hi chala sakta hai
+    if not is_admin():
+        return jsonify({"success": False, "message": "only admin can make teachers!"}), 403
+    
+    data = request.get_json()
+    name = data.get('name')
+    email = data.get('email','').strip().lower()
+    password = data.get('password')
+    branch_id = data.get('branch_id')
 
+    if not name or not email or not password or not branch_id:
+        return jsonify({"success": False, "message": "Fill all fields!"}), 400
+
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    cur.execute("SELECT id FROM user WHERE LOWER(email)=%s", (email,))
+    if cur.fetchone():
+        conn.close()
+        return jsonify({"success": False, "message": "Ye registered already!"}), 400
+    
+    cur = conn.cursor()
+    cur.execute("INSERT INTO user (name, email, password, role, branch_id) VALUES (%s,%s,%s,'teacher',%s)",
+                (name, email, generate_password_hash(password), branch_id))
+    conn.commit(); conn.close()
+    return jsonify({"success": True, "message": "Teacher created!"})
 if __name__ == "__main__":
     app.run(debug=True)
