@@ -1,13 +1,14 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta charset="UTF-8"><title>CodeColab</title>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeColab + Secret Team - SmartLabX</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:Inter,sans-serif}
 body{background:#0f172a;color:white;min-height:100vh}
-.top{padding:12px 18px;background:#020617;display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.1)}
-.tabs{display:flex;gap:12px;padding:16px 20px}
+.top{padding:12px 18px;background:#020617;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.1)}
+.tabs{display:flex;gap:12px;padding:16px 20px;flex-wrap:wrap}
 .tab{padding:10px 18px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:700;border:1px solid rgba(255,255,255,0.1);background:#1e293b;color:#94a3b8}
 .tab.active{background:#4f46e5;color:white;border-color:#4f46e5}
 .module{display:none}
@@ -19,15 +20,35 @@ body{background:#0f172a;color:white;min-height:100vh}
 .output-box{margin:0 20px 20px;border-radius:12px;overflow:hidden;background:white;height:320px;display:flex;flex-direction:column}
 .output-box label{padding:8px 12px;background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;display:flex;justify-content:space-between}
 .output-box iframe{flex:1;border:none;width:100%}
-.team-card{background:linear-gradient(135deg,#4f46e5,#7c3aed);padding:24px;border-radius:16px;margin:0 20px}
-.team-card input{width:100%;padding:10px 12px;margin-top:10px;border-radius:8px;border:none;outline:none;color:#0f172a}
+.team-card{background:linear-gradient(135deg,#4f46e5,#7c3aed);padding:24px;border-radius:16px;margin:0 20px 20px}
+.team-card input,.team-card select{width:100%;padding:11px 12px;margin-top:10px;border-radius:8px;border:none;outline:none;color:#0f172a;font-size:13px}
+.btn{margin-top:12px;padding:10px 16px;background:white;color:#4f46e5;border:none;border-radius:8px;font-weight:800;cursor:pointer;font-size:13px}
+.btn:disabled{opacity:0.6}
+.msg{font-size:12px;margin-top:10px;font-weight:600;display:none}
+.team-pill{background:rgba(255,255,255,0.15);padding:10px 12px;border-radius:8px;margin-top:8px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:13px}
+.team-pill.active{background:white;color:#4f46e5;font-weight:700}
+.list{background:white;color:#1e293b;margin-top:15px;border-radius:10px;padding:10px;max-height:320px;overflow-y:auto}
+.member{display:flex;justify-content:space-between;align-items:center;padding:10px;border-bottom:1px solid #eef2f7;gap:8px}
+.member:last-child{border-bottom:none}
+.member b{font-size:13px}
+.member span{font-size:11px;color:#64748b}
+.badge-leader{background:#fef3c7;color:#d97706;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;margin-left:5px}
+.badge-you{background:#e0e7ff;color:#4f46e5;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;margin-left:5px}
+.btn-small{padding:5px 10px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600;border:none}
+.del-btn{background:#fee2e2;color:#dc2626}
+.leader-btn{background:#dcfce7;color:#16a34a}
+.divider{height:1px;background:rgba(255,255,255,0.2);margin:18px 0}
+label{font-size:12px;font-weight:600;opacity:0.9;display:block;margin-top:12px}
 </style>
 </head>
 <body>
 
 <div class="top">
     <h2 style="font-size:14px"><i class="fa-solid fa-layer-group"></i> SmartLabX Workspace</h2>
-    <a href="/dashboard" style="padding:6px 12px;background:white;color:#0f172a;border-radius:6px;text-decoration:none;font-size:12px">Dashboard</a>
+    <div style="display:flex;gap:8px">
+        <a href="/teams" style="padding:6px 12px;background:#4f46e5;color:white;border-radius:6px;text-decoration:none;font-size:12px">👥 Full Team Page</a>
+        <a href="/dashboard" style="padding:6px 12px;background:white;color:#0f172a;border-radius:6px;text-decoration:none;font-size:12px">Dashboard</a>
+    </div>
 </div>
 
 <div class="tabs">
@@ -40,32 +61,69 @@ body{background:#0f172a;color:white;min-height:100vh}
     <div class="grid">
         <div class="editor-box"><label style="color:#fb7185">HTML</label><textarea id="html-code"><h1>Hello Team!</h1><button onclick="runTeam()">Click</button></textarea></div>
         <div class="editor-box"><label style="color:#38bdf8">CSS</label><textarea id="css-code">body{padding:20px;font-family:sans-serif} h1{color:#4f46e5}</textarea></div>
-        <div class="editor-box" style="grid-column: span 2; height:180px"><label style="color:#facc15">JAVASCRIPT</label><textarea id="js-code">function runTeam(){ alert('CodeColab Working - No API!') }</textarea></div>
+        <div class="editor-box" style="grid-column: span 2; height:180px"><label style="color:#facc15">JAVASCRIPT</label><textarea id="js-code">function runTeam(){ alert('CodeColab Working!') }</textarea></div>
     </div>
     <div class="output-box">
-        <label><span>OUTPUT - Live (No Piston API)</span><button onclick="runCode()" style="padding:4px 10px;background:#4f46e5;color:white;border:none;border-radius:6px;cursor:pointer">▶ Run</button></label>
+        <label><span>OUTPUT - Live</span><button onclick="runCode()" style="padding:4px 10px;background:#4f46e5;color:white;border:none;border-radius:6px;cursor:pointer">▶ Run</button></label>
         <iframe id="output"></iframe>
     </div>
 </div>
 
-<!-- MODULE 2: TEAM MANAGEMENT -->
+<!-- MODULE 2: REAL TEAM MANAGEMENT -->
 <div id="module-team" class="module">
     <div class="team-card">
         <h3><i class="fa-solid fa-shield-halved"></i> Secret Team Management</h3>
-        <p style="font-size:12px;opacity:0.8;margin-top:6px">Yaha se aap secretly apni team manage kar sakti ho. Student ko ye module dikhega hi nahi.</p>
-        <input type="text" placeholder="Add Member Name">
-        <input type="text" placeholder="Role - e.g. Frontend / Backend">
-        <button style="margin-top:12px;padding:10px 16px;background:white;color:#4f46e5;border:none;border-radius:8px;font-weight:800;cursor:pointer">+ Add to Team</button>
-        <div style="margin-top:16px;background:rgba(0,0,0,0.2);padding:12px;border-radius:10px;font-size:12px">Team Members: 0 | Status: Secret Mode ON</div>
+        <p style="font-size:12px;opacity:0.9;margin-top:6px">Real Team - Only registered users can be added. Leader controls the team.</p>
+
+        <label>Create New Team</label>
+        <input id="teamName" type="text" placeholder="Team Name e.g. Code Hunters">
+        <select id="branchSelect">
+            <option value="">Select Branch</option>
+            {% for b in branches %}<option value="{{ b.id }}">{{ b.branch_name }} ({{ b.branch_code }})</option>{% endfor %}
+        </select>
+        <button class="btn" id="createTeamBtn" onclick="createTeam()">+ Create Team (You will be Leader)</button>
+        <p id="createMsg" class="msg"></p>
+
+        <div class="divider"></div>
+        <label>My Teams - Select to Manage</label>
+        <div id="myTeamsList"></div>
+    </div>
+
+    <div class="team-card" id="manageCard" style="display:none">
+        <h3 id="selectedTeamName">Team Members</h3>
+        <p id="selectedTeamInfo" style="font-size:12px;opacity:0.9;margin-top:6px">Select a team above to manage members.</p>
+
+        <label>Add Member by Real Email</label>
+        <input id="memberEmail" type="email" placeholder="Enter Member Email e.g. maya@gmail.com">
+        <input id="memberRole" type="text" placeholder="Role in Team e.g. Frontend / Backend (Optional)">
+        <button class="btn" id="addBtn" onclick="addMember()">+ Add to Team</button>
+        <p id="msg" class="msg"></p>
+
+        <div style="background:rgba(0,0,0,0.2);padding:10px 12px;border-radius:8px;font-size:12px;margin-top:15px" id="statusText">Team Members: 0 | Status: Secret Mode ON</div>
+
+        <div class="list" id="teamList">
+            <p style="text-align:center;color:#94a3b8;font-size:12px;padding:15px">No team members yet.</p>
+        </div>
     </div>
 </div>
 
 <script>
+let selectedTeamId = null;
+let myUserId = {{ current_user_id | default(0) }};
+let myRole = "{{ session_role | default('student') }}";
+
 function switchTab(t){
     document.querySelectorAll('.tab').forEach(e=>e.classList.remove('active'));
     document.querySelectorAll('.module').forEach(e=>e.classList.remove('active'));
-    if(t=='code'){ document.querySelectorAll('.tab')[0].classList.add('active'); document.getElementById('module-code').classList.add('active'); runCode(); }
-    else{ document.querySelectorAll('.tab')[1].classList.add('active'); document.getElementById('module-team').classList.add('active'); }
+    if(t=='code'){
+        document.querySelectorAll('.tab')[0].classList.add('active');
+        document.getElementById('module-code').classList.add('active');
+        runCode();
+    } else {
+        document.querySelectorAll('.tab')[1].classList.add('active');
+        document.getElementById('module-team').classList.add('active');
+        loadMyTeams();
+    }
 }
 function runCode(){
     let html=document.getElementById('html-code').value;
@@ -74,6 +132,121 @@ function runCode(){
     let out=document.getElementById('output');
     out.contentDocument.open(); out.contentDocument.write(html+css+js); out.contentDocument.close();
 }
+
+async function loadMyTeams(){
+    try{
+        let res = await fetch('/api/teams/my');
+        let data = await res.json();
+        let box = document.getElementById('myTeamsList');
+        if(!data.success || !data.teams || data.teams.length === 0){
+            box.innerHTML = '<p style="font-size:12px;opacity:0.8">You are not in any team yet. Create one above.</p>';
+            return;
+        }
+        box.innerHTML = "";
+        data.teams.forEach(t => {
+            let isLeader = t.my_role === 'leader';
+            box.innerHTML += `<div class="team-pill ${t.id===selectedTeamId?'active':''}" onclick="selectTeam(${t.id}, '${t.team_name.replace(/'/g,"")}')">
+                <span>👥 ${t.team_name} <small>(${t.member_count} members)</small></span>
+                <span>${isLeader ? '👑 Leader' : 'Member'} • ${t.leader_name}</span>
+            </div>`;
+        });
+        if(!selectedTeamId && data.teams.length > 0){
+            selectTeam(data.teams[0].id, data.teams[0].team_name);
+        }
+    }catch(e){ console.log("Load Teams Error", e); }
+}
+
+function selectTeam(id, name){
+    selectedTeamId = id;
+    document.getElementById('manageCard').style.display = 'block';
+    document.getElementById('selectedTeamName').innerText = "👥 " + name;
+    document.querySelectorAll('.team-pill').forEach(el => el.classList.remove('active'));
+    loadTeam();
+    loadMyTeams();
+}
+
+async function createTeam(){
+    let name = document.getElementById('teamName').value.trim();
+    let branch_id = document.getElementById('branchSelect').value;
+    let msg = document.getElementById('createMsg');
+    if(!name){ msg.style.display='block'; msg.style.color='#fde68a'; msg.innerText='Please enter Team Name!'; return; }
+    let btn = document.getElementById('createTeamBtn');
+    btn.disabled=true; btn.innerText='Creating...';
+    try{
+        let res = await fetch('/api/teams/create', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({team_name:name, branch_id: branch_id || null})});
+        let data = await res.json();
+        msg.style.display='block'; msg.style.color = data.success ? '#bbf7d0' : '#fde68a';
+        msg.innerText = data.message;
+        if(data.success){ document.getElementById('teamName').value=''; loadMyTeams(); }
+    }catch(e){ msg.style.display='block'; msg.style.color='#fde68a'; msg.innerText='Server Error! Check app.py'; }
+    btn.disabled=false; btn.innerText='+ Create Team (You will be Leader)';
+}
+
+async function loadTeam(){
+    if(!selectedTeamId) return;
+    try{
+        let res = await fetch(`/api/teams/${selectedTeamId}/members`);
+        let data = await res.json();
+        let list = document.getElementById('teamList');
+        let members = data.members || [];
+        document.getElementById('statusText').innerText = `Team Members: ${members.length} | Status: Secret Mode ON`;
+        document.getElementById('selectedTeamInfo').innerText = `Leader: ${data.leader_name || ''} • Total ${members.length} members`;
+        if(members.length === 0){
+            list.innerHTML = '<p style="text-align:center;color:#94a3b8;font-size:12px;padding:15px">No team members yet. Add your first member above.</p>';
+            return;
+        }
+        list.innerHTML = "";
+        members.forEach(m => {
+            let isLeader = m.role_in_team === 'leader';
+            let isMe = m.user_id == myUserId;
+            let buttons = '';
+            if(!isMe){
+                buttons = `<div style="display:flex;gap:5px">
+                    ${!isLeader ? `<button class="btn-small leader-btn" onclick="makeLeader(${m.user_id})">👑 Make Leader</button>` : ''}
+                    <button class="btn-small del-btn" onclick="deleteMember(${m.user_id}, '${m.name}')">Remove</button>
+                </div>`;
+            } else {
+                buttons = `<span style="font-size:11px;color:#94a3b8">You</span>`;
+            }
+            list.innerHTML += `<div class="member"><div><b>${m.name} ${isLeader ? '<span class="badge-leader">👑 LEADER</span>' : ''} ${isMe ? '<span class="badge-you">YOU</span>' : ''}</b><br><span>${m.email} • ${m.role || m.role_in_team || 'Member'}</span></div>${buttons}</div>`;
+        });
+    }catch(e){ console.log("Load Error", e); }
+}
+
+async function addMember(){
+    if(!selectedTeamId){ alert('First select a team'); return; }
+    let email = document.getElementById('memberEmail').value.trim();
+    let role = document.getElementById('memberRole').value.trim();
+    let msg = document.getElementById('msg');
+    let btn = document.getElementById('addBtn');
+    if(!email){ msg.style.display='block'; msg.style.color='#fde68a'; msg.innerText='Please enter Member Email!'; return; }
+    btn.disabled=true; btn.innerText='Adding...';
+    try{
+        let res = await fetch(`/api/teams/${selectedTeamId}/add-member`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email, role})});
+        let data = await res.json();
+        msg.style.display='block'; msg.style.color = data.success ? '#bbf7d0' : '#fde68a';
+        msg.innerText = data.message || (data.success ? 'Member Added!' : 'Failed!');
+        if(data.success){ document.getElementById('memberEmail').value=''; document.getElementById('memberRole').value=''; loadTeam(); loadMyTeams(); }
+    }catch(e){ msg.style.display='block'; msg.style.color='#fde68a'; msg.innerText='Server Error! Check if API is added in app.py'; }
+    btn.disabled=false; btn.innerText='+ Add to Team';
+}
+
+async function deleteMember(user_id, name){
+    if(!confirm(`Remove ${name} from team?`)) return;
+    let res = await fetch(`/api/teams/${selectedTeamId}/remove-member`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({user_id})});
+    let data = await res.json();
+    alert(data.message);
+    loadTeam(); loadMyTeams();
+}
+
+async function makeLeader(user_id){
+    if(!confirm('Make this member the new Leader? You will become Member.')) return;
+    let res = await fetch(`/api/teams/${selectedTeamId}/make-leader`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({user_id})});
+    let data = await res.json();
+    alert(data.message);
+    loadTeam(); loadMyTeams();
+}
+
 window.onload=runCode;
 </script>
 </body>
