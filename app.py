@@ -200,34 +200,34 @@ def forgot_password_api():
         otp_storage[email] = otp
         print(f"OTP for {email} is {otp}", flush=True)
 
-        threading.Thread(target=send_email_background, args=(email, otp), daemon=True).start()
-        return jsonify({"success": True, "message": "OTP sent to your Email!"})
+        # --- AB THREADING NAHI, SEEDHA BHEJO ---
+        import smtplib
+        from email.mime.text import MIMEText
+        
+        EMAIL_USER = os.environ.get("EMAIL_USER")
+        EMAIL_PASS = os.environ.get("EMAIL_PASS")
+        print(f"DEBUG EMAIL_USER={EMAIL_USER} PASS_EXISTS={bool(EMAIL_PASS)}", flush=True)
 
+        if not EMAIL_USER or not EMAIL_PASS:
+            return jsonify({"success": False, "message": "REAL ERROR: EMAIL_USER / EMAIL_PASS Render me set nahi hai!"}), 500
+
+        msg = MIMEText(f"Your SmartLabX OTP is: {otp}\n\nYe OTP kisi ko mat dena.")
+        msg['Subject'] = 'SmartLabX Password Reset OTP'
+        msg['From'] = EMAIL_USER
+        msg['To'] = email
+
+        server = smtplib.SMTP('smtp.gmail.com', 587, timeout=20)
+        server.starttls()
+        server.login(EMAIL_USER, EMAIL_PASS)
+        server.sendmail(EMAIL_USER, email, msg.as_string())
+        server.quit()
+        print(f"EMAIL SENT SUCCESS to {email}", flush=True)
+
+        return jsonify({"success": True, "message": "OTP sent to your Email!"})
     except Exception as e:
         print("FORGOT ERROR:", e, flush=True)
         import traceback; traceback.print_exc()
-        return jsonify({"success": False, "message": "Server Error: " + str(e)}), 500
-
-
-
-
-@app.route("/api/forgot/verify-otp", methods=['POST'])
-def verify_otp_api():
-    try:
-        data = request.get_json()
-        email = data.get("email","").strip().lower()
-        otp = str(data.get("otp","")).strip()
-        new_password = data.get("new_password") or data.get("password")
-        if otp_storage.get(email) != otp:
-            return jsonify({"success": False, "message": "Wrong OTP! Please check your Email."}), 400
-        conn = get_db_connection(); cur = conn.cursor()
-        cur.execute("UPDATE user SET password=%s WHERE LOWER(email)=%s", (generate_password_hash(new_password), email))
-        conn.commit(); conn.close()
-        del otp_storage[email]
-        return jsonify({"success": True, "message": "Password Changed! Login Now", "redirect": "/login"})
-    except Exception as e:
-        print("VERIFY ERROR:", e, flush=True)
-        return jsonify({"success": False, "message": "Server Error: " + str(e)}), 500
+        return jsonify({"success": False, "message": "REAL ERROR: " + str(e)}), 500
 
 # ============ 2. DASHBOARDS ============
 @app.route("/dashboard")
