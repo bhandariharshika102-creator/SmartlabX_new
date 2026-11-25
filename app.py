@@ -519,43 +519,59 @@ def api_team_members(team_id):
     """, (team_id,))
     members = cur.fetchall(); conn.close()
     return jsonify({"success": True, "team_name": team['team_name'], "leader_id": team['leader_id'], "members": members})
-
 @app.route("/api/teams/<int:team_id>/add-member", methods=['POST'])
 def api_add_member(team_id):
     if 'user_id' not in session:
         return jsonify({"success": False, "message": "Login required"}), 401
     data = request.get_json() or {}
     member_email = (data.get('email') or "").strip()
+    member_role = (data.get('role') or "member").strip()
     user_id = session.get('user_id')
     user_role = session.get('role')
     if not member_email:
         return jsonify({"success": False, "message": "Member Email is required!"}), 400
 
-    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
-    # Sirf Leader ya Admin add kar sakta hai
-    cur.execute("SELECT * FROM team WHERE id=%s", (team_id,))
-    team = cur.fetchone()
-    if not team:
-        conn.close()
-        return jsonify({"success": False, "message": "Team not found"}), 404
-    if team['leader_id'] != user_id and user_role != 'admin':
-        conn.close()
-        return jsonify({"success": False, "message": "Only Leader can add member!"}), 403
-
-    cur.execute("SELECT id, name FROM user WHERE email=%s", (member_email,))
-    member = cur.fetchone()
-    if not member:
-        conn.close()
-        return jsonify({"success": False, "message": "No user found with this email. Ask them to Register first."}), 404
-
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
     try:
-        cur.execute("INSERT INTO team_member (team_id, user_id, role_in_team) VALUES (%s,%s,'member')", (team_id, member['id']))
+        # Sirf Leader ya Admin add kar sakta hai
+        cur.execute("SELECT * FROM team WHERE id=%s", (team_id,))
+        team = cur.fetchone()
+        if not team:
+            conn.close()
+            return jsonify({"success": False, "message": "Team not found"}), 404
+        if team['leader_id'] != user_id and user_role != 'admin':
+            conn.close()
+            return jsonify({"success": False, "message": "Only Leader can add member!"}), 403
+
+        # --- YAHAN SE AAGE WALA CODE MISSING THA ---
+        # 1. User ko email se dhoondo
+        cur.execute("SELECT id, name, email FROM user WHERE LOWER(email)=%s", (member_email.lower(),))
+        member = cur.fetchone()
+        if not member:
+            conn.close()
+            return jsonify({"success": False, "message": f"No user found with email: {member_email} - Pehle usko SmartLabX pe Register karna hoga!"}), 404
+
+        # 2. Pehle se team me hai kya?
+        cur.execute("SELECT id FROM team_member WHERE team_id=%s AND user_id=%s", (team_id, member['id']))
+        if cur.fetchone():
+            conn.close()
+            return jsonify({"success": False, "message": "Already in team!"}), 400
+
+        # 3. Ab add karo
+        cur.execute("INSERT INTO team_member (team_id, user_id, role_in_team) VALUES (%s, %s, %s)", (team_id, member['id'], member_role))
         conn.commit()
-        return jsonify({"success": True, "message": f"{member['name']} added to team!"})
-    except Exception as e:
-        return jsonify({"success": False, "message": "Already in this team!"}), 400
-    finally:
         conn.close()
+        return jsonify({"success": True, "message": f"{member['name']} added successfully!"})
+
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        try:
+            conn.close()
+        except:
+            pass
+        return jsonify({"success": False, "message": "REAL ERROR: " + str(e)}), 500
 
 @app.route("/api/teams/<int:team_id>/remove-member", methods=['POST'])
 def api_remove_member(team_id):
