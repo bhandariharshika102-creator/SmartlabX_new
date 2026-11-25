@@ -109,6 +109,40 @@ body{background:#f5f7fb; font-family:'Segoe UI',sans-serif}
 </div>
 </div>
 
+<!-- ===== NAYA - ADD TEACHER CARD ===== -->
+<div class="col-md-6">
+<div class="card card-prof p-4 h-100" style="border-left:4px solid #4f46e5">
+<div class="d-flex align-items-center mb-3"><div class="icon-box bg-blue-light"><i class="bi bi-person-plus"></i></div><div class="ms-3"><h5 class="mb-0">Add Teacher</h5><small class="text-muted">Create new teacher account</small></div></div>
+<form id="teacherForm">
+<input name="name" placeholder="Teacher Name eg. Priya Sharma" class="form-control mb-2" required>
+<input name="email" placeholder="Teacher Email" type="email" class="form-control mb-2" required>
+<input name="password" placeholder="Password eg. teacher123" type="password" class="form-control mb-2" required>
+<select id="branchSelectTeacher" name="branch_id" placeholder="Search branch...">
+{% for b in branches %}<option value="{{ b.id }}">{{ b.branch_name }} ({{ b.branch_code }})</option>{% endfor %}
+</select>
+<button class="btn btn-gradient w-100 rounded-pill mt-3">+ Add Teacher</button>
+</form>
+<div id="teacherMsg" class="mt-2 small fw-bold"></div>
+</div>
+</div>
+
+<!-- ===== NAYA - ADD STUDENT CARD ===== -->
+<div class="col-md-6">
+<div class="card card-prof p-4 h-100" style="border-left:4px solid #7c3aed">
+<div class="d-flex align-items-center mb-3"><div class="icon-box bg-purple-light"><i class="bi bi-mortarboard"></i></div><div class="ms-3"><h5 class="mb-0">Add Student</h5><small class="text-muted">Create new student account</small></div></div>
+<form id="studentForm">
+<input name="name" placeholder="Student Name eg. Rahul Verma" class="form-control mb-2" required>
+<input name="email" placeholder="Student Email" type="email" class="form-control mb-2" required>
+<input name="password" placeholder="Password eg. student123" type="password" class="form-control mb-2" required>
+<select id="branchSelectStudent" name="branch_id" placeholder="Search branch...">
+{% for b in branches %}<option value="{{ b.id }}">{{ b.branch_name }} ({{ b.branch_code }})</option>{% endfor %}
+</select>
+<button class="btn btn-gradient w-100 rounded-pill mt-3" style="background:linear-gradient(135deg,#7c3aed,#4f46e5)">+ Add Student</button>
+</form>
+<div id="studentMsg" class="mt-2 small fw-bold"></div>
+</div>
+</div>
+
 </div>
 </div>
 
@@ -172,6 +206,8 @@ document.getElementById('branchForm').onsubmit = e=>{e.preventDefault(); postFor
 document.getElementById('labForm').onsubmit = e=>{e.preventDefault(); postForm('/api/labs/add', e.target, 'labMsg')};
 document.getElementById('assignBranchForm').onsubmit = e=>{e.preventDefault(); postForm('/api/assign/branch', e.target, 'assignMsg')};
 document.getElementById('assignLabForm').onsubmit = e=>{e.preventDefault(); postForm('/api/assign/lab', e.target, 'assignMsg')};
+document.getElementById('teacherForm').onsubmit = e=>{e.preventDefault(); postForm('/api/teachers/add', e.target, 'teacherMsg')};
+document.getElementById('studentForm').onsubmit = e=>{e.preventDefault(); postForm('/api/students/add', e.target, 'studentMsg')};
 </script>
 </body>
 </html>
