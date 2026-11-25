@@ -5,7 +5,7 @@ import smtplib
 from email.mime.text import MIMEText
 import random
 import urllib.request, json, threading
-RESEND_API_KEY = " re_PVKbUBJd_3z1eeFPD36n8SCvmW9yheJRs "# <-- Step 2 wali key
+
 
 
 def send_email_background(to_email, otp):
@@ -177,57 +177,7 @@ def login_api():
 # ============ FORGOT PASSWORD - FINAL FIX - OTP TO EMAIL ============
 
 
-@app.route("/forgot-password")
-def forgot_password_page():
-    return render_template("forgot_password.html")
-@app.route("/api/forgot-password", methods=['POST'])
-def forgot_password_api():
-    try:
-        data = request.get_json()
-        email = data.get("email","").strip().lower()
-        if not email:
-            return jsonify({"success": False, "message": "Please enter Email"}), 400
 
-        conn = get_db_connection()
-        cur = conn.cursor()
-        cur.execute("SELECT id FROM user WHERE LOWER(email)=%s", (email,))
-        user = cur.fetchone()
-        conn.close()
-        if not user:
-            return jsonify({"success": False, "message": "This Email is not registered! Please Register first."}), 404
-
-        otp = str(random.randint(100000, 999999))
-        otp_storage[email] = otp
-        print(f"OTP for {email} is {otp}", flush=True)
-
-        # --- AB THREADING NAHI, SEEDHA BHEJO ---
-        import smtplib
-        from email.mime.text import MIMEText
-        
-        EMAIL_USER = os.environ.get("EMAIL_USER")
-        EMAIL_PASS = os.environ.get("EMAIL_PASS")
-        print(f"DEBUG EMAIL_USER={EMAIL_USER} PASS_EXISTS={bool(EMAIL_PASS)}", flush=True)
-
-        if not EMAIL_USER or not EMAIL_PASS:
-            return jsonify({"success": False, "message": "REAL ERROR: EMAIL_USER / EMAIL_PASS Render me set nahi hai!"}), 500
-
-        msg = MIMEText(f"Your SmartLabX OTP is: {otp}\n\nYe OTP kisi ko mat dena.")
-        msg['Subject'] = 'SmartLabX Password Reset OTP'
-        msg['From'] = EMAIL_USER
-        msg['To'] = email
-
-        server = smtplib.SMTP('smtp.gmail.com', 587, timeout=20)
-        server.starttls()
-        server.login(EMAIL_USER, EMAIL_PASS)
-        server.sendmail(EMAIL_USER, email, msg.as_string())
-        server.quit()
-        print(f"EMAIL SENT SUCCESS to {email}", flush=True)
-
-        return jsonify({"success": True, "message": "OTP sent to your Email!"})
-    except Exception as e:
-        print("FORGOT ERROR:", e, flush=True)
-        import traceback; traceback.print_exc()
-        return jsonify({"success": False, "message": "REAL ERROR: " + str(e)}), 500
 
 # ============ 2. DASHBOARDS ============
 @app.route("/dashboard")
