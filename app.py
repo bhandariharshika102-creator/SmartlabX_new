@@ -387,8 +387,18 @@ def iot_latest(): return jsonify({"success": True, "data": latest_iot_data, **la
 # ============ 5. CODECOLLAB / LAB REGISTER / OTHER ============
 @app.route("/codecollab")
 def codecollab_page():
-    if not login_required(): return redirect(url_for("login_page"))
-    return render_template("codecollab_pro.html")
+    if not login_required():
+        return redirect(url_for("login_page"))
+    conn = get_db_connection()
+    cur = conn.cursor()
+    branches = []
+    try:
+        cur.execute("SELECT id, branch_name, branch_code FROM branches ORDER BY branch_name")
+        branches = cur.fetchall()
+    except:
+        branches = []
+    conn.close()
+    return render_template("codecollab_pro.html", branches=branches, current_user_id=session.get("user_id"), session_role=session.get("role"), user_name=session.get("user_name"))
 
 @app.route("/lab-register/<int:lab_id>")
 def lab_register_page(lab_id):
