@@ -177,7 +177,9 @@ def login_api():
 # ============ FORGOT PASSWORD - FINAL FIX - OTP TO EMAIL ============
 
 
-
+@app.route("/forgot-password")
+def forgot_password_page():
+    return render_template("forgot_password.html")
 
 # ============ 2. DASHBOARDS ============
 @app.route("/dashboard")
