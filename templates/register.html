@@ -6,7 +6,6 @@
     <title>SmartLabX - Register</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <style>
-      
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
         body.register-page {
             min-height: 100vh;
@@ -46,13 +45,13 @@
 
             <label for="password">Password</label>
             <div style="position: relative;">
-              <input type="password" id="password" placeholder="Enter your password" required style="padding-right: 40px;">
+              <input type="password" id="password" placeholder="Enter your password" minlength="6" required style="padding-right: 40px;">
               <span id="togglePassword" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); cursor: pointer;">👁️</span>
             </div>
 
             <label for="confirmPassword">Confirm Password</label>
             <div style="position: relative;">
-              <input id="confirmPassword" type="password" placeholder="Enter password again" minlength="8" required style="padding-right: 40px;">
+              <input id="confirmPassword" type="password" placeholder="Enter password again" minlength="6" required style="padding-right: 40px;">
               <span id="toggleConfirm" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); cursor: pointer;">👁️</span>
             </div>
 
@@ -61,19 +60,15 @@
               <option value="">Select Role</option>
               <option value="student">Student</option>
               <option value="teacher">Teacher</option>
-              <option value="admin">Admin</option>
             </select>
 
             <div id="branchDiv" style="display: none;">
               <label for="branch_id">Select Branch *</label>
               <select id="branch_id">
                 <option value="">Select Your Branch</option>
-                <option value="1">Information Technology</option>
-                <option value="2">Mechanical</option>
-                <option value="3">Electrical</option>
-                <option value="4">Civil</option>
-                <option value="9">Electronics</option>
-                <option value="10">Pharmacy</option>
+                {% for b in branches %}
+                <option value="{{ b.id }}">{{ b.branch_name }} ({{ b.branch_code }})</option>
+                {% endfor %}
               </select>
             </div>
 
@@ -88,7 +83,7 @@ function checkBranch(){
   var role = document.getElementById('role').value;
   var branchDiv = document.getElementById('branchDiv');
   var branchSelect = document.getElementById('branch_id');
-  if(role === 'student'){
+  if(role === 'student' || role === 'teacher'){
     branchDiv.style.display = 'block';
     branchSelect.setAttribute('required','required');
   } else {
@@ -100,12 +95,12 @@ function checkBranch(){
 document.getElementById('togglePassword').addEventListener('click', function() {
     const pwd = document.getElementById('password');
     pwd.type = pwd.type === 'password' ? 'text' : 'password';
-    this.textContent = pwd.type === 'password' ? '👁️' : '👁️';
+    this.textContent = pwd.type === 'password' ? '👁️' : '🙈';
 });
 document.getElementById('toggleConfirm').addEventListener('click', function(){
   const pwd = document.getElementById('confirmPassword');
   pwd.type = pwd.type === 'password' ? 'text' : 'password';
-  this.textContent = pwd.type === 'password' ? '👁️' : '👁️';
+  this.textContent = pwd.type === 'password' ? '👁️' : '🙈';
 });
 
 const registerForm = document.getElementById("registerForm");
@@ -124,8 +119,11 @@ registerForm.addEventListener("submit", async function(event) {
     if (password !== confirmPassword) {
         message.textContent = "Passwords do not match!"; message.style.color = "red"; return;
     }
-    if (role === 'student' && !branch_id){
-        message.textContent = "Branch is required for student"; message.style.color = "red"; return;
+    if (password.length < 6) {
+        message.textContent = "Password must be at least 6 characters!"; message.style.color = "red"; return;
+    }
+    if ((role === 'student' || role === 'teacher') && !branch_id){
+        message.textContent = "Branch is required for " + role; message.style.color = "red"; return;
     }
 
     registerButton.disabled = true;
@@ -136,7 +134,7 @@ registerForm.addEventListener("submit", async function(event) {
         const response = await fetch("/api/register", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name: name, email: email, password: password, role: role, branch_id: branch_id })
+            body: JSON.stringify({ name: name, email: email, password: password, role: role, branch_id: branch_id ? parseInt(branch_id) : null })
         });
         const result = await response.json();
         if (response.ok && result.success) {
