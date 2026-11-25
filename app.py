@@ -484,23 +484,43 @@ def api_my_teams():
     teams = cur.fetchall(); conn.close()
     return jsonify({"success": True, "teams": teams})
 
-@app.route("/api/teams/create", methods=['POST'])
+@app.route("/api/teams/create", methods=["POST"])
 def api_create_team():
-    if 'user_id' not in session:
-        return jsonify({"success": False, "message": "Login required"}), 401
-    data = request.get_json() or {}
-    team_name = (data.get('team_name') or "").strip()
-    branch_id = data.get('branch_id')
-    user_id = session.get('user_id')
-    if not team_name:
-        return jsonify({"success": False, "message": "Team Name is required!"}), 400
-    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
-    cur.execute("INSERT INTO team (team_name, branch_id, leader_id, created_by) VALUES (%s,%s,%s,%s)",
-                (team_name, branch_id if branch_id else None, user_id, user_id))
-    team_id = cur.lastrowid
-    cur.execute("INSERT INTO team_member (team_id, user_id, role_in_team) VALUES (%s,%s,'leader')", (team_id, user_id))
-    conn.commit(); conn.close()
-    return jsonify({"success": True, "message": "Team created! You are Leader.", "team_id": team_id})
+    try:
+        if 'user_id' not in session:
+            return jsonify({"success": False, "message": "Login required"}), 401
+        
+        data = request.get_json() or {}
+        team_name = (data.get('team_name') or "").strip()
+        branch_id = data.get('branch_id') or None
+
+        if not team_name:
+            return jsonify({"success": False, "message": "Team Name is required!"}), 400
+
+        # Branch khali ho toh None, warna int
+        if branch_id:
+            try:
+                branch_id = int(branch_id)
+            except:
+                branch_id = None
+
+        conn = get_db_connection()
+        cur = conn.cursor(dictionary=True)
+
+        # 1. Team banao
+        cur.execute("INSERT INTO team (team_name, leader_id, branch_id) VALUES (%s, %s, %s)", (team_name, session.get('user_id'), branch_id))
+        team_id = cur.lastrowid
+
+        # 2. Leader ko khud member banao
+        cur.execute("INSERT INTO team_member (team_id, user_id, role_in_team) VALUES (%s, %s, %s)", (team_id, session.get('user_id'), 'leader'))
+        conn.commit()
+        conn.close()
+
+        return jsonify({"success": True, "message": "Team Created Successfully!", "team_id": team_id})
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({"success": False, "message": "REAL ERROR: " + str(e)}), 500
 
 @app.route("/api/teams/<int:team_id>/members", methods=['GET'])
 def api_team_members(team_id):
