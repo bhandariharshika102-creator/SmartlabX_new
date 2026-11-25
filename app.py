@@ -406,21 +406,9 @@ def complaints_page():
     return render_template("complaints.html", user_name=session.get("user_name"), is_admin=is_admin())
 @app.route("/teams")
 def teams_page():
-    if not login_required(): return redirect(url_for("login_page"))
-    conn = get_db_connection()
-    cur = conn.cursor(dictionary=True)
-    branches = []
-    try:
-        cur.execute("SELECT id, branch_name, branch_code FROM branch ORDER BY branch_name")
-        branches = cur.fetchall()
-    except:
-        try:
-            cur.execute("SELECT id, branch_name, branch_code FROM branches ORDER BY branch_name")
-            branches = cur.fetchall()
-        except:
-            branches = []
-    conn.close()
-      return render_template("teams.html", user_name=session.get("user_name"), branches=branches, current_user_id=session.get("user_id"), session_role=session.get("role"))
+    if not login_required():
+        return redirect(url_for("login_page"))
+    return render_template("teams.html", user_name=session.get("user_name"), branches=[], current_user_id=session.get("user_id"), session_role=session.get("role"))
 # ============ 5.5 MAINTENANCE + COMPLAINTS - STUDENT -> ADMIN REAL TIME ============
 @app.route("/api/maintenance", methods=['GET','POST'])
 def api_maintenance():
