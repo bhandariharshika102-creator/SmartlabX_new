@@ -420,7 +420,7 @@ def teams_page():
         except:
             branches = []
     conn.close()
-    return render_template("teams.html", 
+    return render_template("teams.html"), 
         user_name=session.get("user_name"),
         branches=branches,
         current_user_id=session.get("user_id"),
