@@ -8,110 +8,200 @@
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif}
 body{background:#0f172a;padding:20px}
-.top{display:flex;gap:10px;margin-bottom:15px}
+.top{display:flex;gap:10px;margin-bottom:15px;flex-wrap:wrap}
 .top a{background:#1e293b;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;font-size:13px}
 .top a.active{background:#4f46e5}
-.card{background:linear-gradient(135deg,#4f46e5,#7c3aed);padding:22px;border-radius:14px;color:white;max-width:700px;margin:0 auto}
+.card{background:linear-gradient(135deg,#4f46e5,#7c3aed);padding:22px;border-radius:14px;color:white;max-width:700px;margin:0 auto 15px}
 .card h2{font-size:19px;margin-bottom:6px}
 .card p{font-size:12.5px;opacity:0.9;margin-bottom:15px}
-.card input{width:100%;padding:11px 12px;border:none;border-radius:8px;margin-bottom:10px;font-size:13px;outline:none}
+.card input,.card select{width:100%;padding:11px 12px;border:none;border-radius:8px;margin-bottom:10px;font-size:13px;outline:none;color:#1e293b}
 .btn{background:white;color:#4f46e5;border:none;padding:10px 16px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px}
 .btn:hover{background:#eef2ff}
+.btn:disabled{opacity:0.6}
+.btn-small{padding:5px 10px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600;border:none}
 .status{background:rgba(0,0,0,0.2);padding:10px 12px;border-radius:8px;font-size:12px;margin-top:15px}
-.list{background:white;color:#1e293b;margin-top:15px;border-radius:10px;padding:10px;max-height:300px;overflow-y:auto}
-.member{display:flex;justify-content:space-between;align-items:center;padding:10px;border-bottom:1px solid #eef2f7}
+.list{background:white;color:#1e293b;margin-top:15px;border-radius:10px;padding:10px;max-height:320px;overflow-y:auto}
+.member{display:flex;justify-content:space-between;align-items:center;padding:10px;border-bottom:1px solid #eef2f7;gap:8px}
 .member:last-child{border-bottom:none}
 .member b{font-size:13px}
 .member span{font-size:11px;color:#64748b}
-.del-btn{background:#fee2e2;color:#dc2626;border:none;padding:5px 10px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600}
+.badge-leader{background:#fef3c7;color:#d97706;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;margin-left:5px}
+.badge-you{background:#e0e7ff;color:#4f46e5;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;margin-left:5px}
+.del-btn{background:#fee2e2;color:#dc2626}
+.leader-btn{background:#dcfce7;color:#16a34a}
 .msg{font-size:12px;margin-top:10px;font-weight:600;display:none}
+.team-pill{background:rgba(255,255,255,0.15);padding:8px 12px;border-radius:8px;margin-bottom:8px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:13px}
+.team-pill.active{background:white;color:#4f46e5;font-weight:700}
+.divider{height:1px;background:rgba(255,255,255,0.2);margin:15px 0}
+label{font-size:12px;font-weight:600;opacity:0.9;display:block;margin-bottom:5px}
 </style>
 </head>
 <body>
 <div class="top">
   <a href="/codecollab"><i class="fa-solid fa-code"></i> CodeColab</a>
   <a href="/teams" class="active"><i class="fa-solid fa-user-secret"></i> Secret Team Management</a>
+  <a href="/dashboard"><i class="fa-solid fa-gauge"></i> Dashboard</a>
 </div>
 
+<!-- CREATE TEAM -->
 <div class="card">
   <h2><i class="fa-solid fa-shield-halved"></i> Secret Team Management</h2>
-  <p>Manage your team secretly from here. Students will not be able to see this module.</p>
+  <p>Real Team - Only registered users can be added. Leader controls the team.</p>
 
-  <input id="memberName" type="text" placeholder="Enter Member Name e.g. Maya">
-  <input id="memberRole" type="text" placeholder="Enter Role e.g. Frontend">
+  <label>Create New Team</label>
+  <input id="teamName" type="text" placeholder="Team Name e.g. Code Hunters">
+  <select id="branchSelect">
+    <option value="">Select Branch</option>
+    {% for b in branches %}<option value="{{ b.id }}">{{ b.branch_name }} ({{ b.branch_code }})</option>{% endfor %}
+  </select>
+  <button class="btn" id="createTeamBtn" onclick="createTeam()">+ Create Team (You will be Leader)</button>
+  <p id="createMsg" class="msg"></p>
 
+  <div class="divider"></div>
+  <label>My Teams - Select to Manage</label>
+  <div id="myTeamsList"></div>
+</div>
+
+<!-- MANAGE SELECTED TEAM -->
+<div class="card" id="manageCard" style="display:none">
+  <h2 id="selectedTeamName">Team Members</h2>
+  <p id="selectedTeamInfo">Select a team above to manage members.</p>
+
+  <label>Add Member by Real Email</label>
+  <input id="memberEmail" type="email" placeholder="Enter Member Email e.g. maya@gmail.com">
+  <input id="memberRole" type="text" placeholder="Role in Team e.g. Frontend / Backend (Optional)">
   <button class="btn" id="addBtn" onclick="addMember()">+ Add to Team</button>
   <p id="msg" class="msg"></p>
 
   <div class="status" id="statusText">Team Members: 0 | Status: Secret Mode ON</div>
 
   <div class="list" id="teamList">
-    <p style="text-align:center;color:#94a3b8;font-size:12px;padding:15px">No team members yet. Add your first member above.</p>
+    <p style="text-align:center;color:#94a3b8;font-size:12px;padding:15px">No team members yet.</p>
   </div>
 </div>
 
 <script>
-async function loadTeam(){
+let selectedTeamId = null;
+let myUserId = {{ current_user_id | default(0) }};
+let myRole = "{{ session_role | default('student') }}";
+
+async function loadMyTeams(){
   try{
-    let res = await fetch('/api/teams');
+    let res = await fetch('/api/teams/my');
+    let data = await res.json();
+    let box = document.getElementById('myTeamsList');
+    if(!data.success || !data.teams || data.teams.length === 0){
+      box.innerHTML = '<p style="font-size:12px;opacity:0.8">You are not in any team yet. Create one above.</p>';
+      return;
+    }
+    box.innerHTML = "";
+    data.teams.forEach(t => {
+      let isLeader = t.my_role === 'leader';
+      box.innerHTML += `<div class="team-pill ${t.id===selectedTeamId?'active':''}" onclick="selectTeam(${t.id}, '${t.team_name.replace(/'/g,"")}')">
+        <span>👥 ${t.team_name} <small>(${t.member_count} members)</small></span>
+        <span>${isLeader ? '👑 Leader' : 'Member'} • ${t.leader_name}</span>
+      </div>`;
+    });
+    // Auto select first team if none selected
+    if(!selectedTeamId && data.teams.length > 0){
+      selectTeam(data.teams[0].id, data.teams[0].team_name);
+    }
+  }catch(e){ console.log("Load Teams Error", e); }
+}
+
+function selectTeam(id, name){
+  selectedTeamId = id;
+  document.getElementById('manageCard').style.display = 'block';
+  document.getElementById('selectedTeamName').innerText = "👥 " + name;
+  document.querySelectorAll('.team-pill').forEach(el => el.classList.remove('active'));
+  loadTeam();
+  loadMyTeams();
+}
+
+async function createTeam(){
+  let name = document.getElementById('teamName').value.trim();
+  let branch_id = document.getElementById('branchSelect').value;
+  let msg = document.getElementById('createMsg');
+  if(!name){ msg.style.display='block'; msg.style.color='#fde68a'; msg.innerText='Please enter Team Name!'; return; }
+  let btn = document.getElementById('createTeamBtn');
+  btn.disabled=true; btn.innerText='Creating...';
+  try{
+    let res = await fetch('/api/teams/create', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({team_name:name, branch_id: branch_id || null})});
+    let data = await res.json();
+    msg.style.display='block'; msg.style.color = data.success ? '#bbf7d0' : '#fde68a';
+    msg.innerText = data.message;
+    if(data.success){ document.getElementById('teamName').value=''; loadMyTeams(); }
+  }catch(e){ msg.style.display='block'; msg.style.color='#fde68a'; msg.innerText='Server Error! Check app.py'; }
+  btn.disabled=false; btn.innerText='+ Create Team (You will be Leader)';
+}
+
+async function loadTeam(){
+  if(!selectedTeamId) return;
+  try{
+    let res = await fetch(`/api/teams/${selectedTeamId}/members`);
     let data = await res.json();
     let list = document.getElementById('teamList');
-    document.getElementById('statusText').innerText = `Team Members: ${data.length} | Status: Secret Mode ON`;
-    if(data.length === 0){
+    let members = data.members || data || [];
+    document.getElementById('statusText').innerText = `Team Members: ${members.length} | Status: Secret Mode ON`;
+    document.getElementById('selectedTeamInfo').innerText = `Leader: ${data.leader_name || ''} • Total ${members.length} members`;
+    if(members.length === 0){
       list.innerHTML = '<p style="text-align:center;color:#94a3b8;font-size:12px;padding:15px">No team members yet. Add your first member above.</p>';
       return;
     }
     list.innerHTML = "";
-    data.forEach(m => {
-      list.innerHTML += `<div class="member"><div><b>${m.name}</b><br><span>${m.role || 'Member'}</span></div><button class="del-btn" onclick="deleteMember(${m.id})">Remove</button></div>`;
+    members.forEach(m => {
+      let isLeader = m.role_in_team === 'leader';
+      let isMe = m.user_id == myUserId;
+      let buttons = '';
+      // Sirf Leader ko buttons dikhenge, aur khud pe nahi
+      if(!isMe){
+        buttons = `<div style="display:flex;gap:5px">
+          ${!isLeader ? `<button class="btn-small leader-btn" onclick="makeLeader(${m.user_id})">👑 Make Leader</button>` : ''}
+          <button class="btn-small del-btn" onclick="deleteMember(${m.user_id}, '${m.name}')">Remove</button>
+        </div>`;
+      } else {
+        buttons = `<span style="font-size:11px;color:#94a3b8">You</span>`;
+      }
+      list.innerHTML += `<div class="member"><div><b>${m.name} ${isLeader ? '<span class="badge-leader">👑 LEADER</span>' : ''} ${isMe ? '<span class="badge-you">YOU</span>' : ''}</b><br><span>${m.email} • ${m.role || m.role_in_team || 'Member'}</span></div>${buttons}</div>`;
     });
   }catch(e){ console.log("Load Error", e); }
 }
 
 async function addMember(){
-  let name = document.getElementById('memberName').value.trim();
+  if(!selectedTeamId){ alert('First select a team'); return; }
+  let email = document.getElementById('memberEmail').value.trim();
   let role = document.getElementById('memberRole').value.trim();
   let msg = document.getElementById('msg');
   let btn = document.getElementById('addBtn');
-
-  if(!name){
-    msg.style.display = 'block'; msg.style.color = '#fde68a';
-    msg.innerText = 'Please enter Member Name!';
-    return;
-  }
-
-  btn.disabled = true; btn.innerText = 'Adding...';
+  if(!email){ msg.style.display='block'; msg.style.color='#fde68a'; msg.innerText='Please enter Member Email!'; return; }
+  btn.disabled=true; btn.innerText='Adding...';
   try{
-    let res = await fetch('/api/teams', {
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({name, role})
-    });
+    let res = await fetch(`/api/teams/${selectedTeamId}/add-member`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email, role})});
     let data = await res.json();
-    if(data.success){
-      msg.style.display = 'block'; msg.style.color = '#bbf7d0';
-      msg.innerText = 'Member Added Successfully!';
-      document.getElementById('memberName').value = '';
-      document.getElementById('memberRole').value = '';
-      loadTeam();
-    } else {
-      msg.style.display = 'block'; msg.style.color = '#fde68a';
-      msg.innerText = data.message || 'Failed to add member!';
-    }
-  }catch(e){
-    msg.style.display = 'block'; msg.style.color = '#fde68a';
-    msg.innerText = 'Server Error! Please check if API is added in app.py';
-  }
-  btn.disabled = false; btn.innerText = '+ Add to Team';
+    msg.style.display='block'; msg.style.color = data.success ? '#bbf7d0' : '#fde68a';
+    msg.innerText = data.message || (data.success ? 'Member Added!' : 'Failed!');
+    if(data.success){ document.getElementById('memberEmail').value=''; document.getElementById('memberRole').value=''; loadTeam(); loadMyTeams(); }
+  }catch(e){ msg.style.display='block'; msg.style.color='#fde68a'; msg.innerText='Server Error! Check if API is added in app.py'; }
+  btn.disabled=false; btn.innerText='+ Add to Team';
 }
 
-async function deleteMember(id){
-  if(!confirm('Remove this member?')) return;
-  await fetch(`/api/teams/${id}`, {method:'DELETE'});
-  loadTeam();
+async function deleteMember(user_id, name){
+  if(!confirm(`Remove ${name} from team?`)) return;
+  let res = await fetch(`/api/teams/${selectedTeamId}/remove-member`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({user_id})});
+  let data = await res.json();
+  alert(data.message);
+  loadTeam(); loadMyTeams();
 }
 
-loadTeam();
+async function makeLeader(user_id){
+  if(!confirm('Make this member the new Leader? You will become Member.')) return;
+  let res = await fetch(`/api/teams/${selectedTeamId}/make-leader`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({user_id})});
+  let data = await res.json();
+  alert(data.message);
+  loadTeam(); loadMyTeams();
+}
+
+loadMyTeams();
 </script>
 </body>
 </html>
