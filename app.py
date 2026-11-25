@@ -420,11 +420,7 @@ def teams_page():
         except:
             branches = []
     conn.close()
-    return render_template("teams.html"), 
-        user_name=session.get("user_name"),
-        branches=branches,
-        current_user_id=session.get("user_id"),
-        session_role=session.get("role"))
+      return render_template("teams.html", user_name=session.get("user_name"), branches=branches, current_user_id=session.get("user_id"), session_role=session.get("role"))
 # ============ 5.5 MAINTENANCE + COMPLAINTS - STUDENT -> ADMIN REAL TIME ============
 @app.route("/api/maintenance", methods=['GET','POST'])
 def api_maintenance():
