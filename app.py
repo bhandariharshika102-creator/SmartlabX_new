@@ -454,30 +454,153 @@ def complaints_status(cid):
     # ============ TEAMS API - SECRET TEAM MANAGEMENT ============
 
 # ============ TEAMS API - SECRET TEAM MANAGEMENT ============
-@app.route("/api/teams", methods=['GET','POST'])
-def api_teams():
-    conn = get_db_connection(); cur = conn.cursor()
-    if request.method == 'POST':
-        data = request.get_json() or request.form
-        name = (data.get('name') or "").strip()
-        role = (data.get('role') or "").strip()
-        if not name:
-            conn.close()
-            return jsonify({"success": False, "message": "Name is required!"}), 400
-        cur.execute("INSERT INTO team_members (name, role, added_by) VALUES (%s,%s,%s)",
-                    (name, role, session.get('user_id')))
-        conn.commit(); conn.close()
-        return jsonify({"success": True, "message": "Member Added Successfully!"})
-    cur.execute("SELECT * FROM team_members ORDER BY id DESC")
-    rows = cur.fetchall(); conn.close()
-    return jsonify(rows)
+# ===== REAL TEAM MANAGEMENT - FIXED =====
 
-@app.route("/api/teams/<int:member_id>", methods=['DELETE'])
-def delete_team_member(member_id):
-    conn = get_db_connection(); cur = conn.cursor()
-    cur.execute("DELETE FROM team_members WHERE id=%s", (member_id,))
+@app.route("/api/teams/my", methods=['GET'])
+def api_my_teams():
+    if 'user_id' not in session:
+        return jsonify({"success": False, "message": "Login required"}), 401
+    user_id = session.get('user_id')
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    cur.execute("""
+        SELECT t.id, t.team_name, t.leader_id, u.name as leader_name,
+        (SELECT COUNT(*) FROM team_member WHERE team_id=t.id) as member_count,
+        tm.role_in_team as my_role
+        FROM team t
+        JOIN team_member tm ON tm.team_id = t.id
+        JOIN user u ON u.id = t.leader_id
+        WHERE tm.user_id=%s ORDER BY t.id DESC
+    """, (user_id,))
+    teams = cur.fetchall(); conn.close()
+    return jsonify({"success": True, "teams": teams})
+
+@app.route("/api/teams/create", methods=['POST'])
+def api_create_team():
+    if 'user_id' not in session:
+        return jsonify({"success": False, "message": "Login required"}), 401
+    data = request.get_json() or {}
+    team_name = (data.get('team_name') or "").strip()
+    branch_id = data.get('branch_id')
+    user_id = session.get('user_id')
+    if not team_name:
+        return jsonify({"success": False, "message": "Team Name is required!"}), 400
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    cur.execute("INSERT INTO team (team_name, branch_id, leader_id, created_by) VALUES (%s,%s,%s,%s)",
+                (team_name, branch_id if branch_id else None, user_id, user_id))
+    team_id = cur.lastrowid
+    cur.execute("INSERT INTO team_member (team_id, user_id, role_in_team) VALUES (%s,%s,'leader')", (team_id, user_id))
     conn.commit(); conn.close()
-    return jsonify({"success": True, "message": "Member Removed"})
+    return jsonify({"success": True, "message": "Team created! You are Leader.", "team_id": team_id})
+
+@app.route("/api/teams/<int:team_id>/members", methods=['GET'])
+def api_team_members(team_id):
+    if 'user_id' not in session:
+        return jsonify({"success": False, "message": "Login required"}), 401
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    cur.execute("SELECT team_name, leader_id FROM team WHERE id=%s", (team_id,))
+    team = cur.fetchone()
+    if not team:
+        conn.close()
+        return jsonify({"success": False, "message": "Team not found"}), 404
+    cur.execute("""
+        SELECT tm.user_id, tm.role_in_team, u.name, u.email, tm.role_in_team as role
+        FROM team_member tm JOIN user u ON u.id = tm.user_id
+        WHERE tm.team_id=%s ORDER BY tm.role_in_team DESC, u.name
+    """, (team_id,))
+    members = cur.fetchall(); conn.close()
+    return jsonify({"success": True, "team_name": team['team_name'], "leader_id": team['leader_id'], "members": members})
+
+@app.route("/api/teams/<int:team_id>/add-member", methods=['POST'])
+def api_add_member(team_id):
+    if 'user_id' not in session:
+        return jsonify({"success": False, "message": "Login required"}), 401
+    data = request.get_json() or {}
+    member_email = (data.get('email') or "").strip()
+    user_id = session.get('user_id')
+    user_role = session.get('role')
+    if not member_email:
+        return jsonify({"success": False, "message": "Member Email is required!"}), 400
+
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    # Sirf Leader ya Admin add kar sakta hai
+    cur.execute("SELECT * FROM team WHERE id=%s", (team_id,))
+    team = cur.fetchone()
+    if not team:
+        conn.close()
+        return jsonify({"success": False, "message": "Team not found"}), 404
+    if team['leader_id'] != user_id and user_role != 'admin':
+        conn.close()
+        return jsonify({"success": False, "message": "Only Leader can add member!"}), 403
+
+    cur.execute("SELECT id, name FROM user WHERE email=%s", (member_email,))
+    member = cur.fetchone()
+    if not member:
+        conn.close()
+        return jsonify({"success": False, "message": "No user found with this email. Ask them to Register first."}), 404
+
+    try:
+        cur.execute("INSERT INTO team_member (team_id, user_id, role_in_team) VALUES (%s,%s,'member')", (team_id, member['id']))
+        conn.commit()
+        return jsonify({"success": True, "message": f"{member['name']} added to team!"})
+    except Exception as e:
+        return jsonify({"success": False, "message": "Already in this team!"}), 400
+    finally:
+        conn.close()
+
+@app.route("/api/teams/<int:team_id>/remove-member", methods=['POST'])
+def api_remove_member(team_id):
+    if 'user_id' not in session:
+        return jsonify({"success": False, "message": "Login required"}), 401
+    data = request.get_json() or {}
+    member_id = data.get('user_id')
+    user_id = session.get('user_id')
+    user_role = session.get('role')
+    if not member_id:
+        return jsonify({"success": False, "message": "Member is required!"}), 400
+    if int(member_id) == int(user_id) and user_role != 'admin':
+        return jsonify({"success": False, "message": "Leader cannot remove self. Transfer leadership first."}), 400
+
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    cur.execute("SELECT * FROM team WHERE id=%s", (team_id,))
+    team = cur.fetchone()
+    if not team:
+        conn.close()
+        return jsonify({"success": False, "message": "Team not found"}), 404
+    if team['leader_id'] != user_id and user_role != 'admin':
+        conn.close()
+        return jsonify({"success": False, "message": "Only Leader can remove!"}), 403
+    cur.execute("DELETE FROM team_member WHERE team_id=%s AND user_id=%s", (team_id, member_id))
+    conn.commit(); conn.close()
+    return jsonify({"success": True, "message": "Member removed!"})
+
+@app.route("/api/teams/<int:team_id>/make-leader", methods=['POST'])
+def api_make_leader(team_id):
+    if 'user_id' not in session:
+        return jsonify({"success": False, "message": "Login required"}), 401
+    data = request.get_json() or {}
+    new_leader_id = data.get('user_id')
+    user_id = session.get('user_id')
+    if not new_leader_id:
+        return jsonify({"success": False, "message": "Member is required!"}), 400
+
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    cur.execute("SELECT * FROM team WHERE id=%s AND leader_id=%s", (team_id, user_id))
+    if not cur.fetchone():
+        conn.close()
+        return jsonify({"success": False, "message": "Only current Leader can transfer!"}), 403
+    # Check naya leader team me hai ya nahi
+    cur.execute("SELECT * FROM team_member WHERE team_id=%s AND user_id=%s", (team_id, new_leader_id))
+    if not cur.fetchone():
+        conn.close()
+        return jsonify({"success": False, "message": "User is not in this team!"}), 404
+    cur.execute("UPDATE team_member SET role_in_team='member' WHERE team_id=%s AND user_id=%s", (team_id, user_id))
+    cur.execute("UPDATE team_member SET role_in_team='leader' WHERE team_id=%s AND user_id=%s", (team_id, new_leader_id))
+    cur.execute("UPDATE team SET leader_id=%s WHERE id=%s", (new_leader_id, team_id))
+    conn.commit(); conn.close()
+    return jsonify({"success": True, "message": "Leadership transferred!"})
+
+# Purana fake route - ab iski zaroorat nahi, isliye DELETE wala bhi naya hisab se:
+
 
 # ============ 6. CRUD APIs ============
 # ============ FIXED - BRANCH + LAB ============
