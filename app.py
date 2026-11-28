@@ -8,25 +8,6 @@ import urllib.request, json, threading
 
 
 
-def send_email_background(to_email, otp):
-    try:
-        data = json.dumps({
-            "from": "SmartLabX <onboarding@resend.dev>",
-            "to": [to_email],
-            "subject": f"SmartLabX - Your OTP is {otp}",
-            "html": f"<h2>Your OTP is: {otp}</h2><p>Ye OTP 5 minute ke liye valid hai. Kisi ko mat batana.</p>"
-        }).encode('utf-8')
-        
-        req = urllib.request.Request(
-            "https://api.resend.com/emails",
-            data=data,
-            headers={"Authorization": f"Bearer {RESEND_API_KEY}", "Content-Type": "application/json"},
-            method="POST"
-        )
-        with urllib.request.urlopen(req, timeout=10) as res:
-            print(f"Resend Result: {res.status} {res.read()}", flush=True)
-    except Exception as e:
-        print(f"Email Failed: {e}", flush=True)
 
 otp_storage = {}
 def get_db():
