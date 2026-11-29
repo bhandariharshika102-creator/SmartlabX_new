@@ -843,21 +843,49 @@ def api_assignments_list():
     finally: conn.close()
     return jsonify(data)
 
-# ================= 2. CREATE - Branch khaali ho to NULL save karo =================
 @app.route('/api/assignment/create', methods=['POST'])
 def api_assignment_create():
-    if not is_teacher() and not is_admin(): return jsonify({"success": False, "message":"Teacher/Admin only"}), 403
-    data = request.get_json(); conn = get_db_connection(); cur = conn.cursor()
-    # FIX: '' ko NULL banao, warna Student filter me fas jayega
-    branch_id = data.get('branch_id')
-    if not branch_id or str(branch_id).strip() == '':
-        branch_id = None
-    lab_id = data.get('lab_id')
-    if not lab_id or str(lab_id).strip() == '':
-        lab_id = None
-    cur.execute("INSERT INTO assignments (title, subject, description, due_date, branch_id, lab_id, created_by) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-                (data.get('title'), data.get('subject'), data.get('description'), data.get('due_date') or None, branch_id, lab_id, session.get('user_id')))
-    conn.commit(); conn.close(); return jsonify({"success": True, "message": "Assignment Published!"})
+    if not is_teacher() and not is_admin(): 
+        return jsonify({"success": False, "message":"Teacher/Admin only - Your role is: " + str(session.get('role'))}), 403
+    try:
+        data = request.get_json() or {}
+        print("CREATE DATA RECEIVED:", data)  # Render Logs me dikhega
+        print("TEACHER ID:", session.get('user_id'), "ROLE:", session.get('role'))
+
+        title = data.get('title')
+        if not title:
+            return jsonify({"success": False, "message": "Title is required"}), 400
+
+        branch_id = data.get('branch_id')
+        if not branch_id or str(branch_id).strip() == '' or str(branch_id) == 'null':
+            branch_id = None
+        lab_id = data.get('lab_id')
+        if not lab_id or str(lab_id).strip() == '' or str(lab_id) == 'null':
+            lab_id = None
+        
+        due = data.get('due_date') or data.get('due')
+        if not due or str(due).strip() == '':
+            due = None
+
+        conn = get_db_connection(); cur = conn.cursor()
+        cur.execute("INSERT INTO assignments (title, subject, description, due_date, branch_id, lab_id, created_by) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                    (title, data.get('subject') or 'General', data.get('description') or '', due, branch_id, lab_id, session.get('user_id')))
+        conn.commit()
+        print("ASSIGNMENT SAVED ID:", cur.lastrowid)
+        conn.close()
+        return jsonify({"success": True, "message": "Assignment Published!"})
+    except Exception as e:
+        print("CREATE FAILED:", e)
+        import traceback; traceback.print_exc()
+        return jsonify({"success": False, "message": "Save Failed: " + str(e)}), 500
+
+# DEBUG - Kitne assignments DB me hai, ye check karne ke liye
+@app.route('/api/debug/assignments')
+def debug_assignments():
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    cur.execute("SELECT id, title, subject, branch_id, created_by, created_at FROM assignments ORDER BY id DESC LIMIT 20")
+    data = cur.fetchall(); conn.close()
+    return jsonify({"total": len(data), "data": data, "your_role": session.get('role'), "your_id": session.get('user_id')})
 
 # ================= 3. SUBMIT - File + SS Upload =================
 @app.route('/api/assignment/submit', methods=['POST'])
