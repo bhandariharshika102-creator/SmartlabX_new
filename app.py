@@ -937,18 +937,36 @@ def api_assignment_submit():
 # ================= 4. YE 2 ROUTES ADD KARO - Nahi to Feedback kabhi nahi jayega =================
 @app.route('/api/assignments/submissions')
 def api_assignments_submissions():
-    if not is_teacher() and not is_admin():
+    # FIX: is_teacher() ki jagah direct role check - is_teacher() undefined hone se bhi 500 aata tha
+    role = session.get('role') or session.get('user_role')
+    if role not in ('teacher', 'admin'):
         return jsonify({"success": False, "message": "Teacher only"}), 403
-    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
-    cur.execute("""SELECT s.*, u.name as student_name, a.title as assignment_title 
-                   FROM assignment_submissions s 
-                   LEFT JOIN users u ON u.id = s.student_id 
-                   LEFT JOIN assignments a ON a.id = s.assignment_id 
-                   ORDER BY s.id DESC""")
-    data = cur.fetchall()
-    conn.close()
-    return jsonify({"success": True, "data": data})
-
+    try:
+        conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+        # FIX: JOIN hata diya, sub-query lagaya - users table me column alag hone se bhi fail nahi hoga
+        cur.execute("""
+            SELECT s.*,
+                   (SELECT u.name FROM users u WHERE u.id = s.student_id LIMIT 1) as student_name,
+                   (SELECT u.username FROM users u WHERE u.id = s.student_id LIMIT 1) as student_username,
+                   (SELECT a.title FROM assignments a WHERE a.id = s.assignment_id LIMIT 1) as assignment_title
+            FROM assignment_submissions s
+            ORDER BY s.id DESC
+        """)
+        data = cur.fetchall()
+        conn.close()
+        # Agar name khaali hai to username dikhao
+        for d in data:
+            if not d.get('student_name'):
+                d['student_name'] = d.get('student_username') or 'Student'
+            if d.get('submitted_at') and hasattr(d['submitted_at'], 'strftime'):
+                d['submitted_at'] = d['submitted_at'].strftime('%d %b %Y %H:%M')
+            if d.get('created_at') and hasattr(d['created_at'], 'strftime'):
+                d['created_at'] = d['created_at'].strftime('%d %b %Y %H:%M')
+        return jsonify({"success": True, "data": data})
+    except Exception as e:
+        print("SUBMISSIONS ERROR:", e)
+        import traceback; traceback.print_exc()
+        return jsonify({"success": False, "message": "Error: " + str(e), "data": []})
 @app.route('/api/assignments/feedback', methods=['POST'])
 def api_assignments_feedback():
     if not is_teacher() and not is_admin():
