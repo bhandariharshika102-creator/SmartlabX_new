@@ -937,27 +937,25 @@ def api_assignment_submit():
 # ================= 4. YE 2 ROUTES ADD KARO - Nahi to Feedback kabhi nahi jayega =================
 @app.route('/api/assignments/submissions')
 def api_assignments_submissions():
-    # FIX: is_teacher() ki jagah direct role check - is_teacher() undefined hone se bhi 500 aata tha
     role = session.get('role') or session.get('user_role')
     if role not in ('teacher', 'admin'):
         return jsonify({"success": False, "message": "Teacher only"}), 403
     try:
         conn = get_db_connection(); cur = conn.cursor(dictionary=True)
-        # FIX: JOIN hata diya, sub-query lagaya - users table me column alag hone se bhi fail nahi hoga
+        # FIX: users table ko bilkul use nahi kar rahe, kyunki wo exist hi nahi karti
+        # student_name direct submissions table se lenge, nahi to student_id dikhayenge
         cur.execute("""
             SELECT s.*,
-                   (SELECT u.name FROM users u WHERE u.id = s.student_id LIMIT 1) as student_name,
-                   (SELECT u.username FROM users u WHERE u.id = s.student_id LIMIT 1) as student_username,
                    (SELECT a.title FROM assignments a WHERE a.id = s.assignment_id LIMIT 1) as assignment_title
             FROM assignment_submissions s
             ORDER BY s.id DESC
         """)
         data = cur.fetchall()
         conn.close()
-        # Agar name khaali hai to username dikhao
         for d in data:
+            # Agar submissions me student_name column hai to wo, nahi to ID
             if not d.get('student_name'):
-                d['student_name'] = d.get('student_username') or 'Student'
+                d['student_name'] = d.get('student_username') or f"Student ID {d.get('student_id')}"
             if d.get('submitted_at') and hasattr(d['submitted_at'], 'strftime'):
                 d['submitted_at'] = d['submitted_at'].strftime('%d %b %Y %H:%M')
             if d.get('created_at') and hasattr(d['created_at'], 'strftime'):
