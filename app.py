@@ -915,13 +915,7 @@ def api_assignments_feedback():
     return jsonify({"success": True, "message": "Feedback Sent to Student!"})
 
 # ================= 5. YE PAGE ROUTE BHI ADD KARO - Nahi to 404 aayega =================
-@app.route("/assignments")
-def assignments_page():
-    if not login_required(): return redirect(url_for("login_page"))
-    return render_template("assignments.html",
-        user_name=session.get("user_name"),
-        user_role=session.get("role"),
-        branch_id=session.get("branch_id"))
+
 
 @app.route('/api/my-labs')
 def api_my_labs():
