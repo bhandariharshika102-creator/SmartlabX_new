@@ -6,7 +6,9 @@ import smtplib
 import random
 import urllib.request, json, threading
 
-
+from werkzeug.utils import secure_filename
+UPLOAD_FOLDER = 'static/uploads'
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 
 otp_storage = {}
@@ -798,6 +800,17 @@ def api_run_code():
     except Exception as e: return jsonify({"success": False, "output": f"Server error: {e}"})
 
 # ============ 7. REAL ASSIGNMENT + MY LABS (Student Real Data) ============
+@app.route("/assignments")
+def assignments_page():
+    if not login_required(): 
+        return redirect(url_for("login_page"))
+    return render_template("assignments.html",
+        user_name=session.get("user_name"),
+        user_role=session.get("role"),
+        branch_id=session.get("branch_id"))
+
+
+# ================= 1. LIST - Student ko Feedback ke saath =================
 @app.route('/api/assignments/list')
 def api_assignments_list():
     if not login_required(): return jsonify([])
@@ -805,32 +818,110 @@ def api_assignments_list():
     branch_id = session.get('branch_id'); role = session.get('role') or session.get('user_role')
     try:
         if role == 'student':
-            cur.execute("""SELECT a.*, (SELECT COUNT(*) FROM assignment_submissions s WHERE s.assignment_id=a.id AND s.student_id=%s) as is_submitted
-                FROM assignments a WHERE a.branch_id=%s OR a.branch_id IS NULL OR a.branch_id='' ORDER BY a.due_date ASC""", (session.get('user_id'), str(branch_id)))
+            # FIX 1: Feedback, Marks, File bhi lao
+            # FIX 2: Branch filter loose kiya - branch match OR branch NULL OR branch '' sab dikhega
+            cur.execute("""SELECT a.*, 
+                (SELECT COUNT(*) FROM assignment_submissions s WHERE s.assignment_id=a.id AND s.student_id=%s) as is_submitted,
+                (SELECT s.feedback FROM assignment_submissions s WHERE s.assignment_id=a.id AND s.student_id=%s ORDER BY s.id DESC LIMIT 1) as my_feedback,
+                (SELECT s.marks FROM assignment_submissions s WHERE s.assignment_id=a.id AND s.student_id=%s ORDER BY s.id DESC LIMIT 1) as my_marks,
+                (SELECT s.file_name FROM assignment_submissions s WHERE s.assignment_id=a.id AND s.student_id=%s ORDER BY s.id DESC LIMIT 1) as my_file
+                FROM assignments a 
+                WHERE a.branch_id=%s OR a.branch_id IS NULL OR a.branch_id='' OR %s IS NULL OR %s=''
+                ORDER BY a.created_at DESC""", 
+                (session.get('user_id'), session.get('user_id'), session.get('user_id'), session.get('user_id'), str(branch_id) if branch_id else None, branch_id, branch_id))
         else:
             cur.execute("SELECT * FROM assignments ORDER BY created_at DESC")
         data = cur.fetchall()
         for d in data:
             d['due'] = d['due_date'].strftime('%d %b %Y') if d.get('due_date') and hasattr(d['due_date'], 'strftime') else str(d.get('due_date') or 'No due date')
             d['status'] = 'submitted' if d.get('is_submitted',0) > 0 else 'pending'
-    except Exception as e: print(e); data=[]
+            # Feedback aaya to status reviewed
+            if d.get('my_feedback'):
+                d['status'] = 'reviewed'
+    except Exception as e: 
+        print("LIST ERROR:", e); data=[]
     finally: conn.close()
     return jsonify(data)
 
+# ================= 2. CREATE - Branch khaali ho to NULL save karo =================
 @app.route('/api/assignment/create', methods=['POST'])
 def api_assignment_create():
     if not is_teacher() and not is_admin(): return jsonify({"success": False, "message":"Teacher/Admin only"}), 403
     data = request.get_json(); conn = get_db_connection(); cur = conn.cursor()
+    # FIX: '' ko NULL banao, warna Student filter me fas jayega
+    branch_id = data.get('branch_id')
+    if not branch_id or str(branch_id).strip() == '':
+        branch_id = None
+    lab_id = data.get('lab_id')
+    if not lab_id or str(lab_id).strip() == '':
+        lab_id = None
     cur.execute("INSERT INTO assignments (title, subject, description, due_date, branch_id, lab_id, created_by) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-                (data.get('title'), data.get('subject'), data.get('description'), data.get('due_date') or None, data.get('branch_id'), data.get('lab_id'), session.get('user_id')))
+                (data.get('title'), data.get('subject'), data.get('description'), data.get('due_date') or None, branch_id, lab_id, session.get('user_id')))
     conn.commit(); conn.close(); return jsonify({"success": True, "message": "Assignment Published!"})
 
+# ================= 3. SUBMIT - File + SS Upload =================
 @app.route('/api/assignment/submit', methods=['POST'])
 def api_assignment_submit():
-    data = request.get_json(); conn = get_db_connection(); cur = conn.cursor()
-    cur.execute("INSERT INTO assignment_submissions (assignment_id, student_id, file_name, status) VALUES (%s,%s,%s,'submitted')",
-                (data.get('assignment_id'), session.get('user_id'), data.get('title','submission')))
-    conn.commit(); conn.close(); return jsonify({"success": True, "message": "Assignment Submitted!"})
+    if not login_required(): return jsonify({"success": False, "message": "Login required"}), 401
+    if session.get('role') != 'student':
+        return jsonify({"success": False, "message": "Only student can submit"}), 403
+
+    # FIX: FormData se aayega, JSON se nahi
+    assignment_id = request.form.get('assignment_id')
+    file = request.files.get('file')
+    if not assignment_id:
+        return jsonify({"success": False, "message": "Assignment ID missing"})
+    if not file or file.filename == '':
+        return jsonify({"success": False, "message": "Please select a File or Screenshot"}), 400
+
+    filename = secure_filename(file.filename)
+    file.save(os.path.join(UPLOAD_FOLDER, filename))
+
+    conn = get_db_connection(); cur = conn.cursor()
+    # FIX: Dobara submit kare to UPDATE karo, duplicate mat banao
+    cur.execute("SELECT id FROM assignment_submissions WHERE assignment_id=%s AND student_id=%s", (assignment_id, session.get('user_id')))
+    old = cur.fetchone()
+    if old:
+        cur.execute("UPDATE assignment_submissions SET file_name=%s, status='submitted', feedback='', marks=NULL WHERE id=%s", (filename, old[0]))
+    else:
+        cur.execute("INSERT INTO assignment_submissions (assignment_id, student_id, file_name, status) VALUES (%s,%s,%s,'submitted')",
+                    (assignment_id, session.get('user_id'), filename))
+    conn.commit(); conn.close(); return jsonify({"success": True, "message": "Assignment Submitted Successfully!"})
+
+# ================= 4. YE 2 ROUTES ADD KARO - Nahi to Feedback kabhi nahi jayega =================
+@app.route('/api/assignments/submissions')
+def api_assignments_submissions():
+    if not is_teacher() and not is_admin():
+        return jsonify({"success": False, "message": "Teacher only"}), 403
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    cur.execute("""SELECT s.*, u.name as student_name, a.title as assignment_title 
+                   FROM assignment_submissions s 
+                   LEFT JOIN users u ON u.id = s.student_id 
+                   LEFT JOIN assignments a ON a.id = s.assignment_id 
+                   ORDER BY s.id DESC""")
+    data = cur.fetchall()
+    conn.close()
+    return jsonify({"success": True, "data": data})
+
+@app.route('/api/assignments/feedback', methods=['POST'])
+def api_assignments_feedback():
+    if not is_teacher() and not is_admin():
+        return jsonify({"success": False, "message": "Teacher only"}), 403
+    data = request.get_json()
+    conn = get_db_connection(); cur = conn.cursor()
+    cur.execute("UPDATE assignment_submissions SET feedback=%s, marks=%s, status='reviewed' WHERE id=%s",
+                (data.get('feedback'), data.get('marks'), data.get('submission_id')))
+    conn.commit(); conn.close()
+    return jsonify({"success": True, "message": "Feedback Sent to Student!"})
+
+# ================= 5. YE PAGE ROUTE BHI ADD KARO - Nahi to 404 aayega =================
+@app.route("/assignments")
+def assignments_page():
+    if not login_required(): return redirect(url_for("login_page"))
+    return render_template("assignments.html",
+        user_name=session.get("user_name"),
+        user_role=session.get("role"),
+        branch_id=session.get("branch_id"))
 
 @app.route('/api/my-labs')
 def api_my_labs():
