@@ -2,7 +2,7 @@ import os
 import pymysql
 import cloudinary
 import smtplib
-from email.mime.text import MIMEText
+
 import random
 import urllib.request, json, threading
 
@@ -833,5 +833,43 @@ def create_teacher():
                 (name, email, generate_password_hash(password), branch_id))
     conn.commit(); conn.close()
     return jsonify({"success": True, "message": "Teacher created!"})
-if __name__ == "__main__":
+# ===== ADMIN RESET PASSWORD MODULE START =====
+@app.route('/admin/reset-password-page')
+def reset_page():
+    if session.get('role') != 'admin':
+        return "Admin only!"
+    
+    conn = mysql.connector.connect(host="localhost", user="root", password="", database="smartlabx")
+    cursor = conn.cursor(dictionary=True)
+    cursor.execute("SELECT id, name, email, role FROM users WHERE role IN ('teacher','student')")
+    users = cursor.fetchall()
+    cursor.close()
+    conn.close()
+    return render_template('reset-password.html', users=users)
+
+@app.route('/admin/reset-password', methods=['POST'])
+def admin_reset_password():
+    if session.get('role') != 'admin':
+        return jsonify({"success": False, "message": "Admin only!"}), 403
+
+    data = request.get_json()
+    user_id = data.get('user_id')
+    new_password = data.get('new_password')
+
+    if not user_id or not new_password or len(new_password) < 6:
+        return jsonify({"success": False, "message": "Password kam se kam 6 character ka ho"}), 400
+
+    hashed_pw = generate_password_hash(new_password)
+
+    conn = mysql.connector.connect(host="localhost", user="root", password="", database="smartlabx")
+    cursor = conn.cursor()
+    cursor.execute("UPDATE users SET password=%s WHERE id=%s", (hashed_pw, user_id))
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+    return jsonify({"success": True, "message": "Password reset ho gaya!"})
+# ===== MODULE END =====
+
+if __name__ == '__main__':
     app.run(debug=True)
