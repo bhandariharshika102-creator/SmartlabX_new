@@ -203,12 +203,19 @@ def teacher_dashboard_page():
     labs_branch = cur.fetchall()
     conn.close()
 
-    return render_template("teacher_dashboard.html", user_name=session.get("user_name"))
+    return render_template("teacher_dashboard.html", 
+        user_name=session.get("user_name"),
+        user_role=session.get("role"),  # <-- YE ADD KIYA
+        labs_lab=labs_lab,
+        labs_branch=labs_branch)
 
 @app.route("/student-dashboard")
 def student_dashboard_page():
     if not login_required(): return redirect(url_for("login_page"))
-    return render_template("student_dashboard.html", user_name=session.get("user_name"), branch_id=session.get('branch_id'))
+    return render_template("student_dashboard.html", 
+        user_name=session.get("user_name"), 
+        branch_id=session.get('branch_id'),
+        user_role=session.get("role"))  # <-- YE ADD KIYA
 
 # ============ 3. BRANCH / LABS / ALL LABS / EQUIPMENT ============
 @app.route("/branches")
