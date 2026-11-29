@@ -15,6 +15,7 @@ body{background:#f5f7fb; font-family:'Segoe UI',sans-serif}
 .bg-purple-light{background:#ede9fe; color:#7c3aed}
 .bg-green-light{background:#dcfce7; color:#16a34a}
 .bg-orange-light{background:#ffedd5; color:#ea580c}
+.bg-red-light{background:#fee2e2; color:#dc2626}
 .btn-gradient{background:linear-gradient(135deg,#4f46e5,#7c3aed); border:none; color:white}
 .ts-control{border-radius:10px !important; padding:10px !important;}
 .ts-dropdown{border-radius:12px; max-height:200px; overflow-y:auto;}
@@ -66,16 +67,13 @@ body{background:#f5f7fb; font-family:'Segoe UI',sans-serif}
 <input name="equipment_name" placeholder="Equipment Name" class="form-control mt-2 mb-2" required>
 <textarea name="description" placeholder="Use / Description - e.g. Used for IoT projects" class="form-control mb-2" rows="2"></textarea>
 <div class="row g-2 mb-2"><div class="col-6"><input name="original_price" placeholder="Price ₹" type="number" class="form-control"></div><div class="col-6"><input name="quantity" placeholder="Qty" type="number" value="1" class="form-control"></div></div>
-
-<!-- NAYA PHOTO UPLOAD FIELD -->
-<label class="small fw-bold text-muted mb-1">Equipment Photo (Student ko dikhega)</label>
+<label class="small fw-bold text-muted mb-1">Equipment Photo (Visible to Student)</label>
 <div class="upload-box" onclick="document.getElementById('photoInput').click()">
   <i class="bi bi-cloud-upload" style="font-size:22px;color:#4f46e5"></i>
   <div style="font-size:12px;color:#64748b;margin-top:4px">Click to upload photo</div>
   <input type="file" id="photoInput" name="photo" accept="image/*" hidden onchange="previewPhoto(this)">
   <img id="previewImg">
 </div>
-
 <button class="btn btn-success w-100 rounded-pill mt-3">Add Equipment with Photo</button>
 </form>
 <div id="eqMsg" class="mt-2 small fw-bold"></div>
@@ -109,7 +107,7 @@ body{background:#f5f7fb; font-family:'Segoe UI',sans-serif}
 </div>
 </div>
 
-<!-- ===== NAYA - ADD TEACHER CARD ===== -->
+<!-- ADD TEACHER CARD -->
 <div class="col-md-6">
 <div class="card card-prof p-4 h-100" style="border-left:4px solid #4f46e5">
 <div class="d-flex align-items-center mb-3"><div class="icon-box bg-blue-light"><i class="bi bi-person-plus"></i></div><div class="ms-3"><h5 class="mb-0">Add Teacher</h5><small class="text-muted">Create new teacher account</small></div></div>
@@ -126,7 +124,7 @@ body{background:#f5f7fb; font-family:'Segoe UI',sans-serif}
 </div>
 </div>
 
-<!-- ===== NAYA - ADD STUDENT CARD ===== -->
+<!-- ADD STUDENT CARD -->
 <div class="col-md-6">
 <div class="card card-prof p-4 h-100" style="border-left:4px solid #7c3aed">
 <div class="d-flex align-items-center mb-3"><div class="icon-box bg-purple-light"><i class="bi bi-mortarboard"></i></div><div class="ms-3"><h5 class="mb-0">Add Student</h5><small class="text-muted">Create new student account</small></div></div>
@@ -143,6 +141,47 @@ body{background:#f5f7fb; font-family:'Segoe UI',sans-serif}
 </div>
 </div>
 
+<!-- RESET PASSWORD MODULE -->
+<div class="col-md-12">
+<div class="card card-prof p-4 h-100" style="border-left:4px solid #dc2626">
+<div class="d-flex align-items-center mb-3"><div class="icon-box bg-red-light"><i class="bi bi-key-fill"></i></div><div class="ms-3"><h5 class="mb-0">Reset Password - Teacher / Student</h5><small class="text-muted">If anyone forgot their password, reset it from here</small></div></div>
+
+<form id="resetPassForm">
+<div class="row g-2">
+<div class="col-md-3">
+<label class="small fw-bold text-muted">Select Role</label>
+<select id="resetRole" class="form-select" onchange="toggleResetList()">
+<option value="teacher">Teacher</option>
+<option value="student">Student</option>
+</select>
+</div>
+<div class="col-md-5" id="teacherResetDiv">
+<label class="small fw-bold text-muted">Select Teacher</label>
+<select id="resetTeacherSelect" name="user_id" placeholder="Search teacher...">
+{% for t in teachers %}<option value="{{ t.id }}">{{ t.name }} - {{ t.email }}</option>{% endfor %}
+</select>
+</div>
+<div class="col-md-5" id="studentResetDiv" style="display:none">
+<label class="small fw-bold text-muted">Select Student</label>
+<select id="resetStudentSelect" placeholder="Search student...">
+{% for s in students %}<option value="{{ s.id }}">{{ s.name }} - {{ s.email }}</option>{% endfor %}
+</select>
+</div>
+<div class="col-md-4">
+<label class="small fw-bold text-muted">New Password</label>
+<div class="input-group">
+<input id="newResetPassword" type="text" placeholder="Enter new password eg. 123456" class="form-control" required>
+<button type="button" class="btn btn-outline-secondary" onclick="document.getElementById('newResetPassword').value='123456'">123456</button>
+</div>
+</div>
+</div>
+<button class="btn btn-danger w-100 rounded-pill mt-3 fw-bold"><i class="bi bi-arrow-clockwise"></i> Reset Password</button>
+</form>
+<div id="resetPassMsg" class="mt-2 small fw-bold"></div>
+<div class="alert alert-warning py-2 mt-3 mb-0" style="font-size:13px">⚠️ After reset, please share the new password with the Teacher / Student, otherwise they will not be able to login.</div>
+</div>
+</div>
+
 </div>
 </div>
 
@@ -151,6 +190,12 @@ body{background:#f5f7fb; font-family:'Segoe UI',sans-serif}
 document.querySelectorAll('select').forEach(el=>{
   new TomSelect(el,{create:false,maxOptions:100,maxItems:1,plugins:['dropdown_input'],dropdownParent:'body'});
 });
+
+function toggleResetList(){
+  let role = document.getElementById('resetRole').value;
+  document.getElementById('teacherResetDiv').style.display = role==='teacher' ? 'block' : 'none';
+  document.getElementById('studentResetDiv').style.display = role==='student' ? 'block' : 'none';
+}
 
 function previewPhoto(input){
   if(input.files && input.files[0]){
@@ -173,14 +218,12 @@ async function postForm(url, form, msgId){
   try{
     const res = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
     const text = await res.text();
-    console.log("SERVER REPLY:", text);
     let j;
     try{ j = JSON.parse(text); } catch(e){ j = {success:false, message:"Server Error: " + text.slice(0,100)}; }
     el.innerText = j.message || "Done"; 
     el.style.color = j.success ? '#16a34a' : '#dc2626';
     if(j.success) setTimeout(()=>location.reload(), 800);
   }catch(err){
-    console.log(err);
     el.innerText = "Network Error: " + err.message;
     el.style.color = '#dc2626';
   } finally {
@@ -188,7 +231,6 @@ async function postForm(url, form, msgId){
   }
 }
 
-// Equipment form with photo - FormData
 document.getElementById('eqForm').onsubmit = async e=>{
   e.preventDefault();
   const form = e.target;
@@ -208,6 +250,24 @@ document.getElementById('assignBranchForm').onsubmit = e=>{e.preventDefault(); p
 document.getElementById('assignLabForm').onsubmit = e=>{e.preventDefault(); postForm('/api/assign/lab', e.target, 'assignMsg')};
 document.getElementById('teacherForm').onsubmit = e=>{e.preventDefault(); postForm('/api/teachers/add', e.target, 'teacherMsg')};
 document.getElementById('studentForm').onsubmit = e=>{e.preventDefault(); postForm('/api/students/add', e.target, 'studentMsg')};
+
+// RESET PASSWORD LOGIC
+document.getElementById('resetPassForm').onsubmit = async e=>{
+  e.preventDefault();
+  let role = document.getElementById('resetRole').value;
+  let user_id = role === 'teacher' ? document.getElementById('resetTeacherSelect').value : document.getElementById('resetStudentSelect').value;
+  let new_password = document.getElementById('newResetPassword').value;
+  let el = document.getElementById('resetPassMsg');
+  if(!user_id){ el.innerText = "Please select a user first"; el.style.color = '#dc2626'; return; }
+  if(!new_password || new_password.length < 6){ el.innerText = "Password must be at least 6 characters"; el.style.color = '#dc2626'; return; }
+
+  if(!confirm("Are you sure you want to reset this password?")) return;
+
+  const res = await fetch('/api/admin/reset-password', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({user_id: user_id, new_password: new_password})});
+  const j = await res.json();
+  el.innerText = j.message; el.style.color = j.success ? '#16a34a' : '#dc2626';
+  if(j.success) document.getElementById('newResetPassword').value = '';
+}
 </script>
 </body>
 </html>
