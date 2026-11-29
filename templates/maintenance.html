@@ -62,12 +62,12 @@ th{font-size:11px;color:#64748b}
 <div class="main">
     <div class="topbar">
         <div><b>Maintenance</b> <span style="font-size:11px;color:#64748b">Keep Your Laboratories Running Smoothly</span></div>
-        <div style="font-size:12px;background:#eef2ff;padding:6px 12px;border-radius:20px;color:#4f46e5">Welcome, {{ user_name }}</div>
+        <div style="font-size:12px;background:#eef2ff;padding:6px 12px;border-radius:20px;color:#4f46e5">Welcome, {{ user_name }} ({{ user_role }})</div>
     </div>
     <div class="content">
         <div class="banner">
-            <h3>Keep Your Laboratories Running Smoothly</h3>
-            <p>Report equipment issues, identify urgent repairs, and track maintenance work for your college laboratories.</p>
+            <h3 id="bannerTitle">Keep Your Laboratories Running Smoothly</h3>
+            <p id="bannerText">Report equipment issues, identify urgent repairs, and track maintenance work for your college laboratories.</p>
         </div>
 
         <div class="stats">
@@ -77,10 +77,10 @@ th{font-size:11px;color:#64748b}
             <div class="stat"><div><div class="num" id="doneCount">0</div><div class="lbl">COMPLETED</div></div><div class="ico" style="background:#dcfce7;color:#16a34a"><i class="fa-solid fa-check"></i></div></div>
         </div>
 
-        <!-- STUDENT / TEACHER KO FORM DIKHEGA -->
-        <div class="form-box" id="studentFormBox">
+        <!-- CREATE FORM - ONLY FOR STUDENT -->
+        <div class="form-box" id="studentFormBox" style="display:none">
             <h4>+ Create Maintenance Request</h4>
-            <p style="font-size:11px;color:#64748b;margin-bottom:14px">Enter the equipment details and describe the issue - Admin ko turant dikh jayega</p>
+            <p style="font-size:11px;color:#64748b;margin-bottom:14px">Enter the equipment details and describe the issue - Admin will see it immediately</p>
             <form id="mainForm">
                 <div class="grid2">
                     <div class="input"><label>Equipment Name *</label><input id="eqName" placeholder="e.g. Desktop Computer" required></div>
@@ -93,18 +93,18 @@ th{font-size:11px;color:#64748b}
                 <div class="input"><label>Problem Description *</label><textarea id="desc" rows="3" placeholder="Describe the equipment problem..." required></textarea></div>
                 <button type="submit" class="btn-submit">Submit Maintenance Request</button>
             </form>
-            <p id="successMsg" style="display:none;color:#16a34a;font-size:12px;font-weight:600;margin-top:10px;">✅ Request Sent to Admin Successfully! Admin abhi Live dekh sakta hai.</p>
+            <p id="successMsg" style="display:none;color:#16a34a;font-size:12px;font-weight:600;margin-top:10px;">✅ Request Sent to Admin Successfully! Admin can now see it live.</p>
         </div>
 
-        <!-- ADMIN + SABKO LIVE LIST DIKHEGA -->
+        <!-- LIST - ADMIN SEES ALL, STUDENT SEES ONLY OWN -->
         <div class="form-box">
-            <h4><span class="live-dot"></span> Live Maintenance Requests <span style="font-size:11px;color:#16a34a;font-weight:400">- Auto Refresh Every 3 Sec</span></h4>
-            <p style="font-size:11px;color:#64748b;margin-bottom:12px">Student jab bhi request bhejega, yaha bina Refresh kiye aa jayega</p>
+            <h4><span class="live-dot"></span> <span id="listTitle">Live Maintenance Requests</span> <span style="font-size:11px;color:#16a34a;font-weight:400">- Auto Refresh Every 3 Sec</span></h4>
+            <p id="listSubtitle" style="font-size:11px;color:#64748b;margin-bottom:12px">When a student sends a request, it will appear here without refresh</p>
             <div style="overflow-x:auto">
             <table>
-                <thead><tr><th>Student</th><th>Equipment</th><th>Lab</th><th>Priority</th><th>Problem</th><th>Status</th><th>Action</th></tr></thead>
+                <thead><tr><th>Student</th><th>Equipment</th><th>Lab</th><th>Priority</th><th>Problem</th><th>Status</th><th id="actionHead" style="display:none">Admin Action</th></tr></thead>
                 <tbody id="requestList">
-                    <tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:20px">No requests yet. Student se request bhejne ko bolo.</td></tr>
+                    <tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:20px">No requests yet.</td></tr>
                 </tbody>
             </table>
             </div>
@@ -113,56 +113,107 @@ th{font-size:11px;color:#64748b}
 </div>
 
 <script>
-// 1. OLD DATA LOAD KARO
+// ===== ROLE FROM BACKEND =====
+// app.py se user_role bhejna hai: render_template('maintenance.html', user_name=..., user_role=session.get('role'))
+const USER_ROLE = "{{ user_role }}"; // admin / student / teacher
+const CURRENT_USER = "{{ user_name }}";
+
 let allRequests = JSON.parse(localStorage.getItem('smartlabx_maintenance') || '[]');
 
-// 2. LIST + STATS UPDATE KARNE WALA FUNCTION - YEHI REAL TIME HAI
-function renderList(){
-  let list = document.getElementById('requestList');
-  let pending = allRequests.filter(r=>r.status=='Pending').length;
-  let progress = allRequests.filter(r=>r.status=='In Progress').length;
-  let done = allRequests.filter(r=>r.status=='Completed').length;
+// ===== ROLE BASED UI SETUP =====
+if(USER_ROLE === 'student'){
+  document.getElementById('studentFormBox').style.display = 'block';
+  document.getElementById('bannerTitle').innerText = "Report a Problem";
+  document.getElementById('bannerText').innerText = "Create a maintenance request and track its status. You will see Completed only when Admin marks it done.";
+  document.getElementById('listTitle').innerText = "My Requests";
+  document.getElementById('listSubtitle').innerText = "You can only see your own requests. Status will be updated by Admin.";
+}
+if(USER_ROLE === 'admin'){
+  document.getElementById('bannerTitle').innerText = "All Maintenance Complaints";
+  document.getElementById('bannerText').innerText = "All student complaints are listed here. Take action and update the status.";
+  document.getElementById('listTitle').innerText = "All Student Complaints";
+  document.getElementById('listSubtitle').innerText = "Take action on Pending requests. Students cannot change status.";
+  document.getElementById('actionHead').style.display = 'table-cell';
+}
+if(USER_ROLE === 'teacher'){
+  document.getElementById('bannerTitle').innerText = "Maintenance - View Only";
+  document.getElementById('bannerText').innerText = "You do not have permission to create or manage maintenance requests.";
+}
 
-  document.getElementById('totalCount').innerText = allRequests.length;
+// ===== FILTER: Student ko sirf apni dikhegi =====
+function getVisibleRequests(){
+  if(USER_ROLE === 'admin') return allRequests;
+  if(USER_ROLE === 'student') return allRequests.filter(r => r.student === CURRENT_USER);
+  return []; // teacher ko kuch nahi
+}
+
+function renderList(){
+  let visible = getVisibleRequests();
+  let list = document.getElementById('requestList');
+  let pending = visible.filter(r=>r.status=='Pending').length;
+  let progress = visible.filter(r=>r.status=='In Progress').length;
+  let done = visible.filter(r=>r.status=='Completed').length;
+
+  document.getElementById('totalCount').innerText = visible.length;
   document.getElementById('pendingCount').innerText = pending;
   document.getElementById('progressCount').innerText = progress;
   document.getElementById('doneCount').innerText = done;
 
-  if(allRequests.length==0){
+  if(visible.length==0){
     list.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:20px">No requests yet.</td></tr>';
     return;
   }
   list.innerHTML = "";
-  // Latest pehle dikhao
-  [...allRequests].reverse().forEach((r, idx)=>{
-    let realIdx = allRequests.length - 1 - idx;
+  [...visible].reverse().forEach((r)=>{
+    // Original index find karo taaki status update sahi ho
+    let realIdx = allRequests.indexOf(r);
     let badgeClass = r.status=='Pending' ? 'badge-pending' : r.status=='In Progress' ? 'badge-progress' : 'badge-done';
+    
+    // ACTION BUTTON - SIRF ADMIN KO
+    let actionHtml = '';
+    if(USER_ROLE === 'admin'){
+      actionHtml = `<td>
+        <button class="btn-small" style="background:#dbeafe;color:#2563eb" onclick="changeStatus(${realIdx},'In Progress')">Start</button>
+        <button class="btn-small" style="background:#dcfce7;color:#16a34a" onclick="changeStatus(${realIdx},'Completed')">Complete</button>
+      </td>`;
+    }
+    // Student ke liye Action column nahi hoga - wo Complete nahi kar sakta
+
     list.innerHTML += `<tr>
       <td><b>${r.student}</b></td>
       <td>${r.equipment}</td>
       <td>${r.lab}</td>
       <td>${r.priority}</td>
-      <td>${r.problem}</td>
+      <td>${r.problem} <br><small style="color:#94a3b8">${r.issue || ''}</small></td>
       <td><span class="badge ${badgeClass}">${r.status}</span></td>
-      <td>
-        <button class="btn-small" style="background:#dbeafe;color:#2563eb" onclick="changeStatus(${realIdx},'In Progress')">Start</button>
-        <button class="btn-small" style="background:#dcfce7;color:#16a34a" onclick="changeStatus(${realIdx},'Completed')">Done</button>
-      </td>
+      ${actionHtml}
     </tr>`;
   });
 }
 
+// ===== STATUS CHANGE - SIRF ADMIN =====
 function changeStatus(index, newStatus){
+  if(USER_ROLE !== 'admin'){
+    alert("Only Admin can change status!");
+    return;
+  }
+  if(!confirm("Change status to " + newStatus + "?")) return;
   allRequests[index].status = newStatus;
   localStorage.setItem('smartlabx_maintenance', JSON.stringify(allRequests));
   renderList();
+  // Backend ko bhi bhejo
+  fetch('/api/maintenance/update-status', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: allRequests[index].id || index, status: newStatus})}).catch(()=>{});
 }
 
-// 3. STUDENT FORM SUBMIT - SAVE KARO
+// ===== STUDENT FORM SUBMIT =====
 document.getElementById('mainForm').addEventListener('submit', function(e){
  e.preventDefault();
+ if(USER_ROLE !== 'student'){
+   alert("Only students can create a request");
+   return;
+ }
  let newReq = {
-   student: "{{ user_name }}" || "Student",
+   student: CURRENT_USER,
    equipment: document.getElementById('eqName').value,
    lab: document.getElementById('labName').value,
    priority: document.getElementById('priority').value,
@@ -177,24 +228,15 @@ document.getElementById('mainForm').addEventListener('submit', function(e){
  this.reset();
  document.getElementById('successMsg').style.display='block';
  setTimeout(()=>{ document.getElementById('successMsg').style.display='none'; }, 3000);
-
- // Agar tumhare paas Backend API hai to waha bhi bhejo
  fetch('/api/maintenance', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(newReq)}).catch(()=>{});
 });
 
-// 4. REAL TIME - HAR 3 SECOND ME CHECK KARO - ADMIN KO BINA REFRESH DIKHEGA
 setInterval(()=>{
   let latest = JSON.parse(localStorage.getItem('smartlabx_maintenance') || '[]');
   if(JSON.stringify(latest) !== JSON.stringify(allRequests)){
     allRequests = latest;
     renderList();
   }
-  // Backend se bhi try karo
-  fetch('/api/maintenance').then(r=>r.json()).then(data=>{
-    if(Array.isArray(data) && data.length>0 && JSON.stringify(data)!==JSON.stringify(allRequests)){
-      // Backend data ko bhi dikhao
-    }
-  }).catch(()=>{});
 }, 3000);
 
 renderList();
