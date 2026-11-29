@@ -353,47 +353,63 @@ def teams_page():
         return redirect(url_for("login_page"))
     return render_template("teams.html", user_name=session.get("user_name"), branches=[], current_user_id=session.get("user_id"), session_role=session.get("role"))
 # ============ 5.5 MAINTENANCE + COMPLAINTS - STUDENT -> ADMIN REAL TIME ============
-@app.route("/api/maintenance", methods=['GET','POST'])
-def api_maintenance():
-    conn = get_db_connection(); cur = conn.cursor()
-    if request.method == 'POST':
-        data = request.get_json() or request.form
-        cur.execute("INSERT INTO maintenance (student_name, student_email, equipment, lab, priority, issue_type, problem, status) VALUES (%s,%s,%s,%s,%s,%s,%s,'Pending')",
-                    (session.get('user_name','Student'), session.get('user_email',''), data.get('equipment'), data.get('lab'), data.get('priority','Medium'), data.get('issue') or data.get('issue_type','Hardware Failure'), data.get('problem')))
-        conn.commit(); conn.close()
-        return jsonify({"success": True, "message": "Request Sent to Admin!"})
-    cur.execute("SELECT * FROM maintenance ORDER BY id DESC")
-    rows = cur.fetchall(); conn.close()
-    return jsonify(rows)
+# ===== MAINTENANCE MODULE - ROLE BASED =====
 
-@app.route("/api/maintenance/<int:mid>/status", methods=['POST'])
-def maintenance_status(mid):
-    data = request.get_json() or {}
-    conn = get_db_connection(); cur = conn.cursor()
-    cur.execute("UPDATE maintenance SET status=%s WHERE id=%s", (data.get('status'), mid))
-    conn.commit(); conn.close()
-    return jsonify({"success": True})
+# 1. Student - New Request Create Karega
+@app.route('/api/maintenance/create', methods=['POST'])
+def create_maintenance():
+    if session.get('role') != 'student':
+        return jsonify({"success": False, "message": "Only students can create request"}), 403
 
-@app.route("/api/complaints", methods=['GET','POST'])
-def api_complaints():
-    conn = get_db_connection(); cur = conn.cursor()
-    if request.method == 'POST':
-        data = request.get_json() or request.form
-        cur.execute("INSERT INTO complaints (student_name, lab, problem, status) VALUES (%s,%s,%s,'Pending')",
-                    (session.get('user_name','Student'), data.get('lab'), data.get('problem')))
-        conn.commit(); conn.close()
-        return jsonify({"success": True})
-    cur.execute("SELECT * FROM complaints ORDER BY id DESC")
-    rows = cur.fetchall(); conn.close()
-    return jsonify(rows)
+    data = request.get_json()
+    conn = mysql.connector.connect(host="localhost", user="root", password="", database="smartlabx")
+    cursor = conn.cursor()
+    cursor.execute(
+        "INSERT INTO maintenance (student_id, student_name, lab_name, equipment_name, issue, status) VALUES (%s,%s,%s,%s,%s,'Pending')",
+        (session.get('user_id'), session.get('user_name'), data.get('lab_name'), data.get('equipment_name'), data.get('issue'))
+    )
+    conn.commit()
+    cursor.close(); conn.close()
+    return jsonify({"success": True, "message": "Maintenance request created successfully!"})
 
-@app.route("/api/complaints/<int:cid>/status", methods=['POST'])
-def complaints_status(cid):
-    data = request.get_json() or {}
-    conn = get_db_connection(); cur = conn.cursor()
-    cur.execute("UPDATE complaints SET status=%s WHERE id=%s", (data.get('status'), cid))
-    conn.commit(); conn.close()
-    return jsonify({"success": True})
+# 2. List - Admin ko SAB, Student ko SIRF APNI
+@app.route('/api/maintenance/list')
+def list_maintenance():
+    role = session.get('role')
+    user_id = session.get('user_id')
+
+    conn = mysql.connector.connect(host="localhost", user="root", password="", database="smartlabx")
+    cursor = conn.cursor(dictionary=True)
+
+    if role == 'admin':
+        # Admin ko sab complaints
+        cursor.execute("SELECT * FROM maintenance ORDER BY id DESC")
+    elif role == 'student':
+        # Student ko sirf apni
+        cursor.execute("SELECT * FROM maintenance WHERE student_id=%s ORDER BY id DESC", (user_id,))
+    else:
+        # Teacher ko kuch nahi
+        return jsonify({"success": False, "message": "Not allowed"}), 403
+
+    rows = cursor.fetchall()
+    cursor.close(); conn.close()
+    return jsonify({"success": True, "data": rows})
+
+# 3. Status Update - SIRF ADMIN kar sakta hai
+@app.route('/api/maintenance/update-status', methods=['POST'])
+def update_maintenance():
+    if session.get('role') != 'admin':
+        return jsonify({"success": False, "message": "Only Admin can take action!"}), 403
+
+    data = request.get_json()
+    # status = Pending / In Progress / Completed
+    conn = mysql.connector.connect(host="localhost", user="root", password="", database="smartlabx")
+    cursor = conn.cursor()
+    cursor.execute("UPDATE maintenance SET status=%s, admin_remark=%s WHERE id=%s",
+                   (data.get('status'), data.get('admin_remark',''), data.get('id')))
+    conn.commit()
+    cursor.close(); conn.close()
+    return jsonify({"success": True, "message": "Status updated!"})
     # ============ TEAMS API - SECRET TEAM MANAGEMENT ============
 
 # ============ TEAMS API - SECRET TEAM MANAGEMENT ============
