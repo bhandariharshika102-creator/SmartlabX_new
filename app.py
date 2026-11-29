@@ -338,10 +338,20 @@ def lab_register_page(lab_id):
     if not login_required(): return redirect(url_for("login_page"))
     return render_template("lab_register.html", lab_id=lab_id)
 
-@app.route("/maintenance")
+@app.route('/maintenance')
 def maintenance_page():
-    if not login_required(): return redirect(url_for("login_page"))
-    return render_template("maintenance.html", user_name=session.get("user_name"), is_admin=is_admin())
+    if 'user_id' not in session and 'email' not in session:
+        return redirect('/login')
+    
+    # Role kisi bhi naam se save ho, ye pakad lega
+    role = session.get('role') or session.get('user_role') or session.get('user_type') or 'student'
+    name = session.get('user_name') or session.get('name') or session.get('email') or 'Student'
+
+    print("DEBUG ROLE:", role, "NAME:", name)  # Terminal me check karne ke liye
+
+    return render_template('maintenance.html', 
+        user_name=name, 
+        user_role=role)
 
 @app.route("/complaints")
 def complaints_page():
