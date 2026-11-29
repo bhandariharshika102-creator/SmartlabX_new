@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Assignments - SmartLabX</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif}
+body{background:#f5f7fb;display:flex;min-height:100vh}
+.sidebar{width:250px;background:linear-gradient(180deg,#2d2b6a,#1e1c4a);color:white;padding:18px 14px;position:fixed;height:100vh;overflow-y:auto}
+.sidebar .logo{font-size:20px;font-weight:800;margin-bottom:20px;display:flex;gap:8px;align-items:center}
+.sidebar .label{font-size:10px;color:#8b8bb5;letter-spacing:1px;margin:16px 0 6px 10px}
+.sidebar a{display:flex;align-items:center;gap:10px;padding:10px 12px;color:#a0a0c8;text-decoration:none;border-radius:8px;font-size:13px;margin-bottom:3px}
+.sidebar a.active,.sidebar a:hover{background:#4f46e5;color:white}
+.main{margin-left:250px;flex:1}
+.topbar{background:white;padding:12px 25px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.content{padding:22px 26px}
+.banner{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:white;padding:22px 24px;border-radius:12px;margin-bottom:18px}
+.banner h3{font-size:16px}
+.banner p{font-size:12px;opacity:.9;margin-top:4px}
+.card{background:white;padding:20px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.04);border:1px solid #eef2f7;margin-bottom:18px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.btn{padding:11px 16px;border:none;border-radius:8px;font-weight:600;cursor:pointer}
+.btn-primary{background:#4f46e5;color:white;width:100%}
+.btn-green{background:#16a34a;color:white}
+.badge{padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600}
+.badge-pending{background:#fef3c7;color:#d97706}
+.badge-submitted{background:#dbeafe;color:#2563eb}
+.badge-reviewed{background:#dcfce7;color:#16a34a}
+input,textarea,select{width:100%;padding:10px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:13px;margin-bottom:10px;outline:none}
+input:focus,textarea:focus{border-color:#4f46e5}
+.upload-box{border:2px dashed #cbd5e1;border-radius:12px;padding:18px;text-align:center;cursor:pointer;background:#f8fafc}
+.upload-box:hover{border-color:#4f46e5;background:#eef2ff}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:10px;border-bottom:1px solid #eef2f7;text-align:left;vertical-align:top}
+.live-dot{width:8px;height:8px;background:#22c55e;border-radius:50%;display:inline-block;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.3}}
+.preview-img{max-width:100%;border-radius:8px;margin-top:8px;border:1px solid #e2e8f0;display:none}
+</style>
+</head>
+<body>
+<div class="sidebar">
+  <div class="logo"><i class="fa-solid fa-flask"></i> SmartLabX</div>
+  <div class="label">MAIN MENU</div>
+  <a href="/student-dashboard"><i class="fa-solid fa-table-columns"></i> Dashboard</a>
+  <a href="/branches"><i class="fa-solid fa-code-branch"></i> Branches</a>
+  <a href="/labs"><i class="fa-solid fa-flask-vial"></i> Laboratories</a>
+  <a href="/assignments" class="active"><i class="fa-solid fa-book"></i> Assignments</a>
+  <a href="/maintenance"><i class="fa-solid fa-screwdriver-wrench"></i> Maintenance</a>
+  <a href="/codecollab"><i class="fa-solid fa-code"></i> CodeCollab</a>
+  <div class="label">ACCOUNT</div>
+  <a href="/logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+</div>
+
+<div class="main">
+  <div class="topbar"><div><b>Assignments</b> <span style="font-size:11px;color:#64748b">Published by Teacher</span></div><div style="font-size:12px;background:#eef2ff;padding:6px 12px;border-radius:20px;color:#4f46e5">Welcome, {{ user_name }} ({{ user_role }})</div></div>
+  <div class="content">
+    <div class="banner"><h3 id="bannerTitle">My Assignments</h3><p id="bannerText">View assignments published by your teacher, upload your work or screenshot and check feedback.</p></div>
+
+    <!-- ============ TEACHER: CREATE ASSIGNMENT ============ -->
+    <div id="teacherCreateBox" class="card" style="display:none">
+      <h4><i class="fa-solid fa-plus"></i> Publish New Assignment</h4>
+      <div style="margin-top:12px">
+        <div class="grid2">
+          <input id="aTitle" placeholder="Assignment Title * e.g. DBMS Experiment 5">
+          <input id="aSubject" placeholder="Subject * e.g. DBMS">
+        </div>
+        <div class="grid2">
+          <input id="aDue" type="date">
+          <input id="aBranch" placeholder="Branch ID (Optional)">
+        </div>
+        <textarea id="aDesc" rows="3" placeholder="Assignment Description... e.g. Create tables and perform JOIN operations. Upload .sql file or screenshot."></textarea>
+        <button class="btn btn-primary" onclick="createAssignment()">Publish Assignment</button>
+        <p id="aMsg" style="font-size:12px;font-weight:600;margin-top:8px"></p>
+      </div>
+    </div>
+
+    <!-- ============ TEACHER: ALL SUBMISSIONS ============ -->
+    <div id="teacherView" class="card" style="display:none">
+      <h4><span class="live-dot"></span> Student Submissions <span style="font-size:11px;color:#16a34a">- Auto Refresh Every 3 Sec</span></h4>
+      <div style="overflow-x:auto;margin-top:12px">
+      <table><thead><tr><th>Student</th><th>Assignment</th><th>File / Screenshot</th><th>Status</th><th>Marks</th><th>Feedback</th><th>Action</th></tr></thead>
+      <tbody id="teacherSubList"><tr><td colspan="7" style="text-align:center;color:#94a3b8">No submissions yet.</td></tr></tbody></table>
+      </div>
+    </div>
+
+    <!-- ============ STUDENT: ASSIGNMENTS LIST ============ -->
+    <div id="studentView" style="display:none">
+      <div class="card">
+        <h4><span class="live-dot"></span> Assignments Published by Teacher <span style="font-size:11px;color:#16a34a">- Auto Refresh Every 3 Sec</span></h4>
+        <div id="studentAssignList" style="margin-top:14px">Loading assignments...</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const USER_ROLE = ("{{ user_role }}" || "student").trim().toLowerCase();
+const CURRENT_USER = "{{ user_name }}";
+
+// ---- ROLE UI ----
+if(USER_ROLE === 'teacher' || USER_ROLE === 'admin'){
+  document.getElementById('teacherCreateBox').style.display = 'block';
+  document.getElementById('teacherView').style.display = 'block';
+  document.getElementById('bannerTitle').innerText = "Assignments - Teacher Panel";
+  document.getElementById('bannerText').innerText = "Publish assignments and give feedback on student submissions.";
+} else {
+  document.getElementById('studentView').style.display = 'block';
+}
+
+// ---- LOAD DATA ----
+async function loadData(){
+  let res = await fetch('/api/assignments/list');
+  let data = await res.json();
+  let list = Array.isArray(data) ? data : (data.data || []);
+
+  if(USER_ROLE === 'student'){
+    renderStudent(list);
+  }
+  if(USER_ROLE === 'teacher' || USER_ROLE === 'admin'){
+    renderTeacherAssignments(list);
+    loadSubmissions();
+  }
+}
+
+function renderStudent(list){
+  let box = document.getElementById('studentAssignList');
+  if(!list || list.length===0){
+    box.innerHTML = `<div style="text-align:center;padding:20px;color:#94a3b8">No assignments published by teacher yet.<br>Please wait, teacher will publish soon.</div>`;
+    return;
+  }
+  let html = '';
+  list.forEach(a=>{
+    let isSubmitted = a.status === 'submitted' || a.is_submitted > 0;
+    let isReviewed = !!a.my_feedback;
+    let badge = isReviewed ? 'badge-reviewed' : isSubmitted ? 'badge-submitted' : 'badge-pending';
+    let badgeText = isReviewed ? 'Reviewed' : isSubmitted ? 'Submitted' : 'Pending';
+
+    html += `<div style="border:1px solid #eef2f7;border-radius:12px;padding:16px;margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;align-items:start">
+        <div><b style="font-size:15px">${a.title}</b><div style="font-size:12px;color:#64748b;margin-top:2px">${a.subject} | Due: ${a.due || a.due_date || 'No due date'}</div></div>
+        <span class="badge ${badge}">${badgeText}</span>
+      </div>
+      <p style="font-size:13px;margin:10px 0;color:#334155">${a.description || ''}</p>
+      ${a.my_file ? `<div style="font-size:12px;background:#f8fafc;padding:8px;border-radius:8px">Your Submitted File: <b>${a.my_file}</b> - <a href="/static/uploads/${a.my_file}" target="_blank">View</a></div>` : ''}
+
+      <!-- FEEDBACK BOX - Teacher ne diya to yahi dikhega -->
+      ${isReviewed ? `<div style="background:#f0fdf4;padding:12px;border-radius:8px;border:1px solid #bbf7d0;margin-top:10px"><b><i class="fa-solid fa-comment"></i> Teacher Feedback - Marks: ${a.my_marks || '-'}/10</b><br><span style="font-size:13px">${a.my_feedback}</span></div>` : isSubmitted ? `<div style="font-size:12px;color:#2563eb;margin-top:8px">Submitted! Waiting for teacher feedback...</div>` : ''}
+
+      <!-- UPLOAD + SS SEND -->
+      <div style="margin-top:12px;background:#f8fafc;padding:14px;border-radius:10px">
+        <b style="font-size:13px"><i class="fa-solid fa-cloud-arrow-up"></i> Submit Your Work / Screenshot</b>
+        <div class="grid2" style="margin-top:10px">
+          <div class="upload-box" onclick="document.getElementById('file-${a.id}').click()">
+            <i class="fa-solid fa-file-arrow-up" style="font-size:20px;color:#4f46e5"></i><br>
+            <span style="font-size:12px">Upload File (PDF / .sql / .py / .zip)</span><br>
+            <span id="fileName-${a.id}" style="font-size:12px;font-weight:600;color:#16a34a"></span>
+            <input type="file" id="file-${a.id}" hidden onchange="previewFile(${a.id}, this)">
+          </div>
+          <div class="upload-box" onclick="document.getElementById('ss-${a.id}').click()">
+            <i class="fa-solid fa-image" style="font-size:20px;color:#059669"></i><br>
+            <span style="font-size:12px">Upload Screenshot (SS)</span><br>
+            <span id="ssName-${a.id}" style="font-size:12px;font-weight:600;color:#16a34a"></span>
+            <input type="file" id="ss-${a.id}" accept="image/*" hidden onchange="previewSS(${a.id}, this)">
+          </div>
+        </div>
+        <img id="preview-${a.id}" class="preview-img" />
+        <button class="btn btn-primary" style="margin-top:10px" onclick="submitAssignment(${a.id})"><i class="fa-solid fa-paper-plane"></i> Send Assignment</button>
+        <p id="msg-${a.id}" style="font-size:12px;font-weight:600;margin-top:6px"></p>
+      </div>
+    </div>`;
+  });
+  box.innerHTML = html;
+}
+
+function previewFile(id, input){
+  if(input.files[0]) document.getElementById('fileName-'+id).innerText = input.files[0].name + " Selected";
+}
+function previewSS(id, input){
+  if(input.files[0]){
+    document.getElementById('ssName-'+id).innerText = input.files[0].name + " Selected";
+    let reader = new FileReader();
+    reader.onload = e => { let img = document.getElementById('preview-'+id); img.src = e.target.result; img.style.display='block'; };
+    reader.readAsDataURL(input.files[0]);
+    // SS ko bhi file input me daal do taaki Send pe wahi jaye
+    let fileInput = document.getElementById('file-'+id);
+    // Agar file pehle se nahi hai to SS ko hi file bana do
+    if(!fileInput.files[0]){
+      let dt = new DataTransfer();
+      dt.items.add(input.files[0]);
+      fileInput.files = dt.files;
+      document.getElementById('fileName-'+id).innerText = "SS: " + input.files[0].name;
+    }
+  }
+}
+
+// ---- STUDENT SEND ----
+async function submitAssignment(id){
+  let file = document.getElementById('file-'+id).files[0] || document.getElementById('ss-'+id).files[0];
+  if(!file){ alert("Please select a File or Screenshot first"); return; }
+  let fd = new FormData();
+  fd.append('assignment_id', id);
+  fd.append('file', file);
+  let res = await fetch('/api/assignment/submit', {method:'POST', body: fd});
+  let j = await res.json();
+  document.getElementById('msg-'+id).innerText = j.message;
+  document.getElementById('msg-'+id).style.color = j.success ? '#16a34a' : '#dc2626';
+  if(j.success) loadData();
+}
+
+// ---- TEACHER ----
+function renderTeacherAssignments(list){
+  // Teacher ko list yaha nahi, submissions me dikhega - bas count ke liye
+}
+
+async function loadSubmissions(){
+  let res = await fetch('/api/assignments/submissions');
+  let j = await res.json();
+  let data = j.data || j || [];
+  if(!Array.isArray(data)) data = [];
+  let tbody = document.getElementById('teacherSubList');
+  if(data.length===0){ tbody.innerHTML = '<tr><td colspan="7" style="text-align:center">No submissions yet. Students have not sent any work.</td></tr>'; return; }
+  let html = '';
+  data.forEach(s=>{
+    let isImg = /\.(jpg|jpeg|png|webp)$/i.test(s.file_name || '');
+    html += `<tr>
+      <td><b>${s.student_name || 'Student'}</b></td>
+      <td>${s.assignment_title || '-'}</td>
+      <td>${isImg ? `<a href="/static/uploads/${s.file_name}" target="_blank"><img src="/static/uploads/${s.file_name}" style="width:80px;border-radius:6px;border:1px solid #e2e8f0"></a><br>` : ''}<a href="/static/uploads/${s.file_name}" target="_blank">${s.file_name}</a></td>
+      <td><span class="badge ${s.status==='reviewed'?'badge-reviewed':'badge-submitted'}">${s.status}</span></td>
+      <td><input id="marks-${s.id}" value="${s.marks || ''}" placeholder="Marks /10" style="width:70px;padding:5px"></td>
+      <td><input id="fb-${s.id}" value="${s.feedback || ''}" placeholder="Write feedback..." style="width:180px;padding:5px"></td>
+      <td><button onclick="sendFeedback(${s.id})" style="background:#16a34a;color:white;border:none;padding:6px 12px;border-radius:6px;cursor:pointer">Send Feedback</button></td>
+    </tr>`;
+  });
+  tbody.innerHTML = html;
+}
+
+async function createAssignment(){
+  let body = {title: document.getElementById('aTitle').value, subject: document.getElementById('aSubject').value, description: document.getElementById('aDesc').value, due_date: document.getElementById('aDue').value, branch_id: document.getElementById('aBranch').value || null, lab_id: null};
+  if(!body.title || !body.subject){ alert("Please enter Title and Subject"); return; }
+  let res = await fetch('/api/assignment/create', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  let j = await res.json();
+  document.getElementById('aMsg').innerText = j.message;
+  document.getElementById('aMsg').style.color = j.success ? '#16a34a' : '#dc2626';
+  if(j.success){ document.getElementById('aTitle').value=''; document.getElementById('aDesc').value=''; loadData(); }
+}
+
+async function sendFeedback(id){
+  let feedback = document.getElementById('fb-'+id).value;
+  let marks = document.getElementById('marks-'+id).value;
+  if(!feedback){ alert("Please write feedback"); return; }
+  let res = await fetch('/api/assignments/feedback', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({submission_id: id, feedback: feedback, marks: marks})});
+  let j = await res.json();
+  alert(j.message);
+  loadData();
+}
+
+setInterval(loadData, 3000);
+loadData();
+</script>
+</body>
+</html>
