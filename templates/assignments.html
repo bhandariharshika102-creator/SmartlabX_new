@@ -17,14 +17,11 @@ body{background:#f5f7fb;display:flex;min-height:100vh}
 .topbar{background:white;padding:12px 25px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 1px 4px rgba(0,0,0,.06)}
 .content{padding:22px 26px}
 .banner{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:white;padding:22px 24px;border-radius:12px;margin-bottom:18px}
-.banner h3{font-size:16px}
-.banner p{font-size:12px;opacity:.9;margin-top:4px}
 .card{background:white;padding:20px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.04);border:1px solid #eef2f7;margin-bottom:18px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 @media(max-width:900px){.grid2{grid-template-columns:1fr}}
 .btn{padding:11px 16px;border:none;border-radius:8px;font-weight:600;cursor:pointer}
 .btn-primary{background:#4f46e5;color:white;width:100%}
-.btn-green{background:#16a34a;color:white}
 .badge{padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600}
 .badge-pending{background:#fef3c7;color:#d97706}
 .badge-submitted{background:#dbeafe;color:#2563eb}
@@ -33,11 +30,10 @@ input,textarea,select{width:100%;padding:10px;border:1.5px solid #e2e8f0;border-
 input:focus,textarea:focus{border-color:#4f46e5}
 .upload-box{border:2px dashed #cbd5e1;border-radius:12px;padding:18px;text-align:center;cursor:pointer;background:#f8fafc}
 .upload-box:hover{border-color:#4f46e5;background:#eef2ff}
+.upload-box.selected{border-color:#16a34a;background:#f0fdf4}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{padding:10px;border-bottom:1px solid #eef2f7;text-align:left;vertical-align:top}
-.live-dot{width:8px;height:8px;background:#22c55e;border-radius:50%;display:inline-block;animation:blink 1s infinite}
-@keyframes blink{50%{opacity:.3}}
-.preview-img{max-width:100%;border-radius:8px;margin-top:8px;border:1px solid #e2e8f0;display:none}
+.preview-img{max-width:100%;max-height:200px;border-radius:8px;margin-top:8px;border:1px solid #e2e8f0;display:none}
 </style>
 </head>
 <body>
@@ -59,7 +55,6 @@ th,td{padding:10px;border-bottom:1px solid #eef2f7;text-align:left;vertical-alig
   <div class="content">
     <div class="banner"><h3 id="bannerTitle">My Assignments</h3><p id="bannerText">View assignments published by your teacher, upload your work or screenshot and check feedback.</p></div>
 
-    <!-- ============ TEACHER: CREATE ASSIGNMENT ============ -->
     <div id="teacherCreateBox" class="card" style="display:none">
       <h4><i class="fa-solid fa-plus"></i> Publish New Assignment</h4>
       <div style="margin-top:12px">
@@ -71,37 +66,35 @@ th,td{padding:10px;border-bottom:1px solid #eef2f7;text-align:left;vertical-alig
           <input id="aDue" type="date">
           <input id="aBranch" placeholder="Branch ID (Optional)">
         </div>
-        <textarea id="aDesc" rows="3" placeholder="Assignment Description... e.g. Create tables and perform JOIN operations. Upload .sql file or screenshot."></textarea>
+        <textarea id="aDesc" rows="3" placeholder="Assignment Description..."></textarea>
         <button class="btn btn-primary" onclick="createAssignment()">Publish Assignment</button>
         <p id="aMsg" style="font-size:12px;font-weight:600;margin-top:8px"></p>
       </div>
     </div>
 
-    <!-- ============ TEACHER: ALL SUBMISSIONS ============ -->
     <div id="teacherView" class="card" style="display:none">
-      <h4><span class="live-dot"></span> Student Submissions <span style="font-size:11px;color:#16a34a">- Auto Refresh Every 3 Sec</span></h4>
+      <h4>Student Submissions <button onclick="loadData()" style="float:right;background:#4f46e5;color:white;border:none;padding:6px 12px;border-radius:6px;cursor:pointer">Refresh</button></h4>
       <div style="overflow-x:auto;margin-top:12px">
       <table><thead><tr><th>Student</th><th>Assignment</th><th>File / Screenshot</th><th>Status</th><th>Marks</th><th>Feedback</th><th>Action</th></tr></thead>
       <tbody id="teacherSubList"><tr><td colspan="7" style="text-align:center;color:#94a3b8">No submissions yet.</td></tr></tbody></table>
       </div>
     </div>
 
-    <!-- ============ STUDENT: ASSIGNMENTS LIST ============ -->
     <div id="studentView" style="display:none">
       <div class="card">
-        <h4><span class="live-dot"></span> Assignments Published by Teacher <span style="font-size:11px;color:#16a34a">- Auto Refresh Every 3 Sec</span></h4>
+        <h4>Assignments Published by Teacher <button onclick="loadData()" style="float:right;background:#4f46e5;color:white;border:none;padding:6px 12px;border-radius:6px;cursor:pointer">Refresh</button></h4>
         <div id="studentAssignList" style="margin-top:14px">Loading assignments...</div>
       </div>
     </div>
-
   </div>
 </div>
 
 <script>
 const USER_ROLE = ("{{ user_role }}" || "student").trim().toLowerCase();
-const CURRENT_USER = "{{ user_name }}";
+// FIX: Selected files ko alag se save rakhenge, taaki refresh se na ude
+let selectedFiles = {}; // { assignmentId: File }
+let selectedFileNames = {}; // { assignmentId: "name" }
 
-// ---- ROLE UI ----
 if(USER_ROLE === 'teacher' || USER_ROLE === 'admin'){
   document.getElementById('teacherCreateBox').style.display = 'block';
   document.getElementById('teacherView').style.display = 'block';
@@ -111,17 +104,14 @@ if(USER_ROLE === 'teacher' || USER_ROLE === 'admin'){
   document.getElementById('studentView').style.display = 'block';
 }
 
-// ---- LOAD DATA ----
 async function loadData(){
   let res = await fetch('/api/assignments/list');
   let data = await res.json();
   let list = Array.isArray(data) ? data : (data.data || []);
-
   if(USER_ROLE === 'student'){
     renderStudent(list);
   }
   if(USER_ROLE === 'teacher' || USER_ROLE === 'admin'){
-    renderTeacherAssignments(list);
     loadSubmissions();
   }
 }
@@ -138,6 +128,7 @@ function renderStudent(list){
     let isReviewed = !!a.my_feedback;
     let badge = isReviewed ? 'badge-reviewed' : isSubmitted ? 'badge-submitted' : 'badge-pending';
     let badgeText = isReviewed ? 'Reviewed' : isSubmitted ? 'Submitted' : 'Pending';
+    let savedName = selectedFileNames[a.id] || '';
 
     html += `<div style="border:1px solid #eef2f7;border-radius:12px;padding:16px;margin-bottom:14px">
       <div style="display:flex;justify-content:space-between;align-items:start">
@@ -146,74 +137,85 @@ function renderStudent(list){
       </div>
       <p style="font-size:13px;margin:10px 0;color:#334155">${a.description || ''}</p>
       ${a.my_file ? `<div style="font-size:12px;background:#f8fafc;padding:8px;border-radius:8px">Your Submitted File: <b>${a.my_file}</b> - <a href="/static/uploads/${a.my_file}" target="_blank">View</a></div>` : ''}
+      ${isReviewed ? `<div style="background:#f0fdf4;padding:12px;border-radius:8px;border:1px solid #bbf7d0;margin-top:10px"><b>Teacher Feedback - Marks: ${a.my_marks || '-'}/10</b><br><span style="font-size:13px">${a.my_feedback}</span></div>` : isSubmitted ? `<div style="font-size:12px;color:#2563eb;margin-top:8px">Submitted! Waiting for teacher feedback...</div>` : ''}
 
-      <!-- FEEDBACK BOX - Teacher ne diya to yahi dikhega -->
-      ${isReviewed ? `<div style="background:#f0fdf4;padding:12px;border-radius:8px;border:1px solid #bbf7d0;margin-top:10px"><b><i class="fa-solid fa-comment"></i> Teacher Feedback - Marks: ${a.my_marks || '-'}/10</b><br><span style="font-size:13px">${a.my_feedback}</span></div>` : isSubmitted ? `<div style="font-size:12px;color:#2563eb;margin-top:8px">Submitted! Waiting for teacher feedback...</div>` : ''}
-
-      <!-- UPLOAD + SS SEND -->
       <div style="margin-top:12px;background:#f8fafc;padding:14px;border-radius:10px">
-        <b style="font-size:13px"><i class="fa-solid fa-cloud-arrow-up"></i> Submit Your Work / Screenshot</b>
-        <div class="grid2" style="margin-top:10px">
-          <div class="upload-box" onclick="document.getElementById('file-${a.id}').click()">
-            <i class="fa-solid fa-file-arrow-up" style="font-size:20px;color:#4f46e5"></i><br>
-            <span style="font-size:12px">Upload File (PDF / .sql / .py / .zip)</span><br>
-            <span id="fileName-${a.id}" style="font-size:12px;font-weight:600;color:#16a34a"></span>
-            <input type="file" id="file-${a.id}" hidden onchange="previewFile(${a.id}, this)">
-          </div>
-          <div class="upload-box" onclick="document.getElementById('ss-${a.id}').click()">
-            <i class="fa-solid fa-image" style="font-size:20px;color:#059669"></i><br>
-            <span style="font-size:12px">Upload Screenshot (SS)</span><br>
-            <span id="ssName-${a.id}" style="font-size:12px;font-weight:600;color:#16a34a"></span>
-            <input type="file" id="ss-${a.id}" accept="image/*" hidden onchange="previewSS(${a.id}, this)">
+        <b style="font-size:13px">Submit Your Work / Screenshot</b>
+        <div style="margin-top:10px">
+          <div class="upload-box ${savedName ? 'selected' : ''}" onclick="document.getElementById('file-${a.id}').click()">
+            <i class="fa-solid fa-cloud-arrow-up" style="font-size:20px;color:#4f46e5"></i><br>
+            <span style="font-size:12px">Click to Select File or Screenshot (Photo)</span><br>
+            <span id="fileName-${a.id}" style="font-size:12px;font-weight:600;color:#16a34a">${savedName ? 'Selected: ' + savedName : 'No file selected'}</span>
+            <input type="file" id="file-${a.id}" hidden accept="image/*,.pdf,.doc,.docx,.zip,.sql,.py,.txt" onchange="onFileSelect(${a.id}, this)">
           </div>
         </div>
         <img id="preview-${a.id}" class="preview-img" />
-        <button class="btn btn-primary" style="margin-top:10px" onclick="submitAssignment(${a.id})"><i class="fa-solid fa-paper-plane"></i> Send Assignment</button>
+        <button class="btn btn-primary" style="margin-top:10px" onclick="submitAssignment(${a.id})">Send Assignment</button>
         <p id="msg-${a.id}" style="font-size:12px;font-weight:600;margin-top:6px"></p>
       </div>
     </div>`;
   });
   box.innerHTML = html;
-}
-
-function previewFile(id, input){
-  if(input.files[0]) document.getElementById('fileName-'+id).innerText = input.files[0].name + " Selected";
-}
-function previewSS(id, input){
-  if(input.files[0]){
-    document.getElementById('ssName-'+id).innerText = input.files[0].name + " Selected";
-    let reader = new FileReader();
-    reader.onload = e => { let img = document.getElementById('preview-'+id); img.src = e.target.result; img.style.display='block'; };
-    reader.readAsDataURL(input.files[0]);
-    // SS ko bhi file input me daal do taaki Send pe wahi jaye
-    let fileInput = document.getElementById('file-'+id);
-    // Agar file pehle se nahi hai to SS ko hi file bana do
-    if(!fileInput.files[0]){
-      let dt = new DataTransfer();
-      dt.items.add(input.files[0]);
-      fileInput.files = dt.files;
-      document.getElementById('fileName-'+id).innerText = "SS: " + input.files[0].name;
+  // FIX: Agar pehle se photo select thi to preview wapas dikhao
+  for(let id in selectedFiles){
+    let file = selectedFiles[id];
+    if(file && file.type.startsWith('image/')){
+      let reader = new FileReader();
+      reader.onload = e => {
+        let img = document.getElementById('preview-'+id);
+        if(img){ img.src = e.target.result; img.style.display='block'; }
+      };
+      reader.readAsDataURL(file);
     }
   }
 }
 
-// ---- STUDENT SEND ----
+// FIX: File ko memory me save karo, input reset hone se bhi nahi udega
+function onFileSelect(id, input){
+  if(input.files[0]){
+    selectedFiles[id] = input.files[0];
+    selectedFileNames[id] = input.files[0].name;
+    document.getElementById('fileName-'+id).innerText = "Selected: " + input.files[0].name;
+    document.getElementById('fileName-'+id).parentElement.classList.add('selected');
+    if(input.files[0].type.startsWith('image/')){
+      let reader = new FileReader();
+      reader.onload = e => { let img = document.getElementById('preview-'+id); img.src = e.target.result; img.style.display='block'; };
+      reader.readAsDataURL(input.files[0]);
+    } else {
+      document.getElementById('preview-'+id).style.display='none';
+    }
+  }
+}
+
 async function submitAssignment(id){
-  let file = document.getElementById('file-'+id).files[0] || document.getElementById('ss-'+id).files[0];
+  let file = selectedFiles[id];
+  if(!file){
+    // Fallback: input se lo
+    let inp = document.getElementById('file-'+id);
+    if(inp && inp.files[0]) file = inp.files[0];
+  }
   if(!file){ alert("Please select a File or Screenshot first"); return; }
+  let btn = event.target;
+  btn.innerText = "Sending..."; btn.disabled = true;
   let fd = new FormData();
   fd.append('assignment_id', id);
   fd.append('file', file);
-  let res = await fetch('/api/assignment/submit', {method:'POST', body: fd});
-  let j = await res.json();
-  document.getElementById('msg-'+id).innerText = j.message;
-  document.getElementById('msg-'+id).style.color = j.success ? '#16a34a' : '#dc2626';
-  if(j.success) loadData();
-}
-
-// ---- TEACHER ----
-function renderTeacherAssignments(list){
-  // Teacher ko list yaha nahi, submissions me dikhega - bas count ke liye
+  try{
+    let res = await fetch('/api/assignment/submit', {method:'POST', body: fd});
+    let j = await res.json();
+    document.getElementById('msg-'+id).innerText = j.message;
+    document.getElementById('msg-'+id).style.color = j.success ? '#16a34a' : '#dc2626';
+    if(j.success){
+      delete selectedFiles[id];
+      delete selectedFileNames[id];
+      loadData();
+    } else {
+      btn.innerText = "Send Assignment"; btn.disabled = false;
+    }
+  }catch(e){
+    alert("Upload Failed: " + e);
+    btn.innerText = "Send Assignment"; btn.disabled = false;
+  }
 }
 
 async function loadSubmissions(){
@@ -222,7 +224,7 @@ async function loadSubmissions(){
   let data = j.data || j || [];
   if(!Array.isArray(data)) data = [];
   let tbody = document.getElementById('teacherSubList');
-  if(data.length===0){ tbody.innerHTML = '<tr><td colspan="7" style="text-align:center">No submissions yet. Students have not sent any work.</td></tr>'; return; }
+  if(data.length===0){ tbody.innerHTML = '<tr><td colspan="7" style="text-align:center">No submissions yet.</td></tr>'; return; }
   let html = '';
   data.forEach(s=>{
     let isImg = /\.(jpg|jpeg|png|webp)$/i.test(s.file_name || '');
@@ -259,7 +261,8 @@ async function sendFeedback(id){
   loadData();
 }
 
-setInterval(loadData, 3000);
+// FIX: Auto-Refresh BAND kar diya - Yahi photo udaa raha tha
+// Ab sirf 1 baar load hoga, Refresh button se manual refresh hoga
 loadData();
 </script>
 </body>
