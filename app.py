@@ -815,31 +815,49 @@ def assignments_page():
 def api_assignments_list():
     if not login_required(): return jsonify([])
     conn = get_db_connection(); cur = conn.cursor(dictionary=True)
-    branch_id = session.get('branch_id'); role = session.get('role') or session.get('user_role')
+    role = session.get('role') or session.get('user_role')
     try:
-        if role == 'student':
-            # FIX 1: Feedback, Marks, File bhi lao
-            # FIX 2: Branch filter loose kiya - branch match OR branch NULL OR branch '' sab dikhega
-            cur.execute("""SELECT a.*, 
-                (SELECT COUNT(*) FROM assignment_submissions s WHERE s.assignment_id=a.id AND s.student_id=%s) as is_submitted,
-                (SELECT s.feedback FROM assignment_submissions s WHERE s.assignment_id=a.id AND s.student_id=%s ORDER BY s.id DESC LIMIT 1) as my_feedback,
-                (SELECT s.marks FROM assignment_submissions s WHERE s.assignment_id=a.id AND s.student_id=%s ORDER BY s.id DESC LIMIT 1) as my_marks,
-                (SELECT s.file_name FROM assignment_submissions s WHERE s.assignment_id=a.id AND s.student_id=%s ORDER BY s.id DESC LIMIT 1) as my_file
-                FROM assignments a 
-                WHERE a.branch_id=%s OR a.branch_id IS NULL OR a.branch_id='' OR %s IS NULL OR %s=''
-                ORDER BY a.created_at DESC""", 
-                (session.get('user_id'), session.get('user_id'), session.get('user_id'), session.get('user_id'), str(branch_id) if branch_id else None, branch_id, branch_id))
-        else:
-            cur.execute("SELECT * FROM assignments ORDER BY created_at DESC")
+        # 1. Pehle saare assignments lao - Bina kisi filter ke
+        cur.execute("SELECT * FROM assignments ORDER BY created_at DESC")
         data = cur.fetchall()
+
+        # 2. Agar Student hai to uska submission alag se lao
+        if role == 'student':
+            try:
+                cur.execute("SELECT * FROM assignment_submissions WHERE student_id=%s", (session.get('user_id'),))
+                subs = cur.fetchall()
+            except Exception as e:
+                print("SUBMISSION TABLE ERROR:", e)
+                subs = []
+            sub_map = {}
+            for s in subs:
+                sub_map[s['assignment_id']] = s
+
+            for d in data:
+                s = sub_map.get(d['id'])
+                if s:
+                    d['is_submitted'] = 1
+                    d['my_feedback'] = s.get('feedback')
+                    d['my_marks'] = s.get('marks')
+                    d['my_file'] = s.get('file_name')
+                    d['status'] = 'reviewed' if s.get('feedback') else 'submitted'
+                else:
+                    d['is_submitted'] = 0
+                    d['my_feedback'] = None
+                    d['my_marks'] = None
+                    d['my_file'] = None
+                    d['status'] = 'pending'
+        else:
+            for d in data:
+                d['status'] = 'pending'
+
         for d in data:
             d['due'] = d['due_date'].strftime('%d %b %Y') if d.get('due_date') and hasattr(d['due_date'], 'strftime') else str(d.get('due_date') or 'No due date')
-            d['status'] = 'submitted' if d.get('is_submitted',0) > 0 else 'pending'
-            # Feedback aaya to status reviewed
-            if d.get('my_feedback'):
-                d['status'] = 'reviewed'
-    except Exception as e: 
-        print("LIST ERROR:", e); data=[]
+
+    except Exception as e:
+        print("LIST ERROR:", e)
+        import traceback; traceback.print_exc()
+        data=[]
     finally: conn.close()
     return jsonify(data)
 
