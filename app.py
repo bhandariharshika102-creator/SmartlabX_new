@@ -7,7 +7,8 @@ import random
 import urllib.request, json, threading
 
 from werkzeug.utils import secure_filename
-UPLOAD_FOLDER = 'static/images/uploads'
+UPLOAD_FOLDER = os.path.join('static', 'images', 'uploads')
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 
@@ -905,14 +906,12 @@ def debug_assignments():
     data = cur.fetchall(); conn.close()
     return jsonify({"total": len(data), "data": data, "your_role": session.get('role'), "your_id": session.get('user_id')})
 
-# ================= 3. SUBMIT - File + SS Upload =================
 @app.route('/api/assignment/submit', methods=['POST'])
 def api_assignment_submit():
     if not login_required(): return jsonify({"success": False, "message": "Login required"}), 401
     if session.get('role') != 'student':
         return jsonify({"success": False, "message": "Only student can submit"}), 403
 
-    # FIX: FormData se aayega, JSON se nahi
     assignment_id = request.form.get('assignment_id')
     file = request.files.get('file')
     if not assignment_id:
@@ -921,10 +920,11 @@ def api_assignment_submit():
         return jsonify({"success": False, "message": "Please select a File or Screenshot"}), 400
 
     filename = secure_filename(file.filename)
+    # FIX: Folder pakka banao, phir save karo
+    os.makedirs(UPLOAD_FOLDER, exist_ok=True)
     file.save(os.path.join(UPLOAD_FOLDER, filename))
 
     conn = get_db_connection(); cur = conn.cursor()
-    # FIX: Dobara submit kare to UPDATE karo, duplicate mat banao
     cur.execute("SELECT id FROM assignment_submissions WHERE assignment_id=%s AND student_id=%s", (assignment_id, session.get('user_id')))
     old = cur.fetchone()
     if old:
@@ -933,48 +933,6 @@ def api_assignment_submit():
         cur.execute("INSERT INTO assignment_submissions (assignment_id, student_id, file_name, status) VALUES (%s,%s,%s,'submitted')",
                     (assignment_id, session.get('user_id'), filename))
     conn.commit(); conn.close(); return jsonify({"success": True, "message": "Assignment Submitted Successfully!"})
-
-# ================= 4. YE 2 ROUTES ADD KARO - Nahi to Feedback kabhi nahi jayega =================
-@app.route('/api/assignments/submissions')
-def api_assignments_submissions():
-    role = session.get('role') or session.get('user_role')
-    if role not in ('teacher', 'admin'):
-        return jsonify({"success": False, "message": "Teacher only"}), 403
-    try:
-        conn = get_db_connection(); cur = conn.cursor(dictionary=True)
-        # FIX: users table ko bilkul use nahi kar rahe, kyunki wo exist hi nahi karti
-        # student_name direct submissions table se lenge, nahi to student_id dikhayenge
-        cur.execute("""
-            SELECT s.*,
-                   (SELECT a.title FROM assignments a WHERE a.id = s.assignment_id LIMIT 1) as assignment_title
-            FROM assignment_submissions s
-            ORDER BY s.id DESC
-        """)
-        data = cur.fetchall()
-        conn.close()
-        for d in data:
-            # Agar submissions me student_name column hai to wo, nahi to ID
-            if not d.get('student_name'):
-                d['student_name'] = d.get('student_username') or f"Student ID {d.get('student_id')}"
-            if d.get('submitted_at') and hasattr(d['submitted_at'], 'strftime'):
-                d['submitted_at'] = d['submitted_at'].strftime('%d %b %Y %H:%M')
-            if d.get('created_at') and hasattr(d['created_at'], 'strftime'):
-                d['created_at'] = d['created_at'].strftime('%d %b %Y %H:%M')
-        return jsonify({"success": True, "data": data})
-    except Exception as e:
-        print("SUBMISSIONS ERROR:", e)
-        import traceback; traceback.print_exc()
-        return jsonify({"success": False, "message": "Error: " + str(e), "data": []})
-@app.route('/api/assignments/feedback', methods=['POST'])
-def api_assignments_feedback():
-    if not is_teacher() and not is_admin():
-        return jsonify({"success": False, "message": "Teacher only"}), 403
-    data = request.get_json()
-    conn = get_db_connection(); cur = conn.cursor()
-    cur.execute("UPDATE assignment_submissions SET feedback=%s, marks=%s, status='reviewed' WHERE id=%s",
-                (data.get('feedback'), data.get('marks'), data.get('submission_id')))
-    conn.commit(); conn.close()
-    return jsonify({"success": True, "message": "Feedback Sent to Student!"})
 
 # ================= 5. YE PAGE ROUTE BHI ADD KARO - Nahi to 404 aayega =================
 
