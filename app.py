@@ -31,7 +31,7 @@ cloudinary.config(
 )
 import os, secrets, hashlib, subprocess, tempfile
 from datetime import datetime, timedelta
-from flask import Flask, jsonify, render_template, request, session, redirect, url_for, flash
+from flask import Flask, jsonify, render_template, request, session, redirect, url_for, flash, send_from_directory
 from database import get_db_connection
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
@@ -1010,6 +1010,62 @@ def admin_reset_password():
 
     return jsonify({"success": True, "message": "Password reset ho gaya!"})
 # ===== MODULE END =====
+from flask import send_from_directory
 
+# ===== FIX 1: Table me Feedback/Marks wale column add karo =====
+def fix_submission_table():
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try: cur.execute("ALTER TABLE assignment_submissions ADD COLUMN feedback TEXT")
+        except: pass
+        try: cur.execute("ALTER TABLE assignment_submissions ADD COLUMN marks VARCHAR(20)")
+        except: pass
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        print("Fix table error:", e)
+fix_submission_table()
+
+# ===== FIX 2: Teacher ko Submissions dikhane wala route - YE MISSING THA =====
+@app.route('/api/assignments/submissions')
+def api_assignments_submissions():
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'data': []})
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+    try:
+        cur.execute("""
+            SELECT s.id, s.student_id, u.name as student_name, s.file_name, s.status, s.marks, s.feedback,
+                   a.title as assignment_title, a.id as assignment_id
+            FROM assignment_submissions s
+            LEFT JOIN user u ON u.id = s.student_id
+            LEFT JOIN assignments a ON a.id = s.assignment_id
+            ORDER BY s.id DESC
+        """)
+        data = cur.fetchall()
+    except Exception as e:
+        print("SUBMISSIONS ERROR:", e)
+        data = []
+    conn.close()
+    return jsonify({'success': True, 'data': data})
+
+# ===== FIX 3: Teacher Feedback bhejne wala route - YE BHI MISSING THA =====
+@app.route('/api/assignments/feedback', methods=['POST'])
+def api_assignments_feedback():
+    if 'user_id' not in session:
+        return jsonify({"success": False, "message": "Login required"}), 401
+    data = request.get_json() or {}
+    sub_id = data.get('submission_id')
+    feedback = data.get('feedback', '')
+    marks = data.get('marks', '')
+    if not sub_id:
+        return jsonify({"success": False, "message": "Submission ID missing"}), 400
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("UPDATE assignment_submissions SET feedback=%s, marks=%s, status='reviewed' WHERE id=%s", (feedback, marks, sub_id))
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "message": "Feedback Sent Successfully!"})
 if __name__ == '__main__':
     app.run(debug=True)
