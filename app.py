@@ -1002,36 +1002,59 @@ def api_assignment_start(aid):
 # ================= 5. SUBMIT - Student types answers, No File =================
 @app.route('/api/assignment/submit-paper', methods=['POST'])
 def api_assignment_submit_paper():
-    if not login_required():
-        return jsonify({"success": False, "message": "Login required"}), 401
-    if session.get('role') != 'student':
+    if session.get('role') not in ['student']:
         return jsonify({"success": False, "message": "Only student can submit"}), 403
-    try:
-        data = request.get_json() or {}
-        assignment_id = data.get('assignment_id')
-        answers = data.get('answers') or []
-        if not assignment_id:
-            return jsonify({"success": False, "message": "Assignment ID missing"}), 400
-        if not answers:
-            return jsonify({"success": False, "message": "Please answer at least 1 question"}), 400
+    data = request.get_json() or {}
+    aid = data.get('assignment_id')
+    answers = data.get('answers', [])
+    student_id = session.get('user_id')
+    print(f"SUBMIT ATTEMPT: student={student_id} assignment={aid} answers={len(answers)}")
 
-        conn = get_db_connection()
-        cur = conn.cursor()
-        # Remove old answers if student re-submits
-        cur.execute("DELETE FROM assignment_answers WHERE assignment_id = %s AND student_id = %s", (assignment_id, session.get('user_id')))
-        for ans in answers:
-            cur.execute("INSERT INTO assignment_answers (assignment_id, student_id, question_id, answer) VALUES (%s,%s,%s,%s)",
-                        (assignment_id, session.get('user_id'), ans['question_id'], ans['answer']))
-        # Mark as submitted
-        cur.execute("INSERT INTO assignment_submissions2 (assignment_id, student_id, status) VALUES (%s,%s,'submitted') ON DUPLICATE KEY UPDATE status='submitted', total=NULL",
-                    (assignment_id, session.get('user_id')))
+    if not aid or not answers:
+        return jsonify({"success": False, "message": "No answers to submit"}), 400
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        # 1. Table hai ya nahi - nahi hai to banao, warna insert fail hoga
+        cur.execute("""CREATE TABLE IF NOT EXISTS assignment_answers (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            assignment_id INT,
+            question_id INT,
+            student_id INT,
+            answer TEXT,
+            obtained INT DEFAULT NULL,
+            submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS assignment_submissions2 (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            assignment_id INT,
+            student_id INT,
+            total INT DEFAULT NULL,
+            submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uniq_sub (assignment_id, student_id)
+        )""")
         conn.commit()
-        conn.close()
-        return jsonify({"success": True, "message": "Assignment Submitted Successfully! Teacher will check it."})
+
+        # 2. Purana submit delete karo - taaki duplicate na ho
+        cur.execute("DELETE FROM assignment_answers WHERE assignment_id=%s AND student_id=%s", (aid, student_id))
+        # 3. Har answer save karo
+        for ans in answers:
+            qid = ans.get('question_id')
+            txt = ans.get('answer', '')
+            cur.execute("INSERT INTO assignment_answers (assignment_id, question_id, student_id, answer) VALUES (%s,%s,%s,%s)", (aid, qid, student_id, txt))
+        # 4. Submissions2 me bhi entry - taaki Teacher ko naam dikhe
+        cur.execute("INSERT INTO assignment_submissions2 (assignment_id, student_id) VALUES (%s,%s) ON DUPLICATE KEY UPDATE submitted_at=NOW()", (aid, student_id))
+        conn.commit()
+        print(f"SUBMIT SAVED: student={student_id} assignment={aid}")
+        return jsonify({"success": True, "message": "Assignment Submitted Successfully!"})
     except Exception as e:
-        print("SUBMIT PAPER FAILED:", e)
+        print("SUBMIT FAILED:", e)
         import traceback; traceback.print_exc()
-        return jsonify({"success": False, "message": "Submit Failed: " + str(e)}), 500
+        conn.rollback()
+        return jsonify({"success": False, "message": f"Submit Failed: {str(e)}"}), 500
+    finally:
+        conn.close()
 
 # ================= 6. TEACHER - Who submitted? =================
 @app.route('/api/assignment/submissions/<int:aid>')
