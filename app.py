@@ -242,27 +242,60 @@ def admin_panel_page():
 
 @app.route("/teacher-dashboard")
 def teacher_dashboard_page():
-    if not login_required(): return redirect(url_for("login_page"))
-    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
-    cur.execute("SELECT l.* FROM labs l JOIN teacher_lab_assignments tla ON l.id=tla.lab_id WHERE tla.teacher_id=%s", (session.get('user_id'),))
+    if not login_required():
+        return redirect(url_for("login_page"))
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+
+    # Teacher's Labs - by Lab Assignment
+    cur.execute("SELECT l.* FROM labs l JOIN teacher_lab_assignments tla ON l.id = tla.lab_id WHERE tla.teacher_id = %s", (session.get('user_id'),))
     labs_lab = cur.fetchall()
-    cur.execute("SELECT l.* FROM labs l JOIN teacher_branch_assignments tba ON l.branch_id=tba.branch_id WHERE tba.teacher_id=%s", (session.get('user_id'),))
+
+    # Teacher's Labs - by Branch Assignment
+    cur.execute("SELECT l.* FROM labs l JOIN teacher_branch_assignments tba ON l.branch_id = tba.branch_id WHERE tba.teacher_id = %s", (session.get('user_id'),))
     labs_branch = cur.fetchall()
+
+    # Teacher's Branches - for Assignment Create Dropdown + Branch Cards
+    cur.execute("SELECT b.id, b.branch_name as name, b.branch_name as branch_name, b.branch_code as code, b.branch_code as branch_code, (SELECT COUNT(*) FROM labs l WHERE l.branch_id = b.id) as lab_count FROM branches b WHERE b.id IN (SELECT branch_id FROM teacher_branch_assignments WHERE teacher_id = %s) OR b.id = %s ORDER BY b.id", (session.get('user_id'), session.get('branch_id') or 0))
+    branches = cur.fetchall()
+
+    # If teacher has no assignment yet, show all branches so dashboard does not look empty
+    if not branches:
+        cur.execute("SELECT b.id, b.branch_name as name, b.branch_name as branch_name, b.branch_code as code, b.branch_code as branch_code, (SELECT COUNT(*) FROM labs l WHERE l.branch_id = b.id) as lab_count FROM branches b ORDER BY b.id")
+        branches = cur.fetchall()
+
     conn.close()
 
-    return render_template("teacher_dashboard.html", 
+    return render_template("teacher_dashboard.html",
         user_name=session.get("user_name"),
-        user_role=session.get("role"),  # <-- YE ADD KIYA
+        user_role=session.get("role"),
+        branches=branches,
         labs_lab=labs_lab,
         labs_branch=labs_branch)
 
 @app.route("/student-dashboard")
 def student_dashboard_page():
-    if not login_required(): return redirect(url_for("login_page"))
-    return render_template("student_dashboard.html", 
-        user_name=session.get("user_name"), 
-        branch_id=session.get('branch_id'),
-        user_role=session.get("role"))  # <-- YE ADD KIYA
+    if not login_required():
+        return redirect(url_for("login_page"))
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+
+    # Student's Branch - Only his own branch
+    branch_id = session.get('branch_id')
+    if branch_id:
+        cur.execute("SELECT b.id, b.branch_name as name, b.branch_name as branch_name, b.branch_code as code, b.branch_code as branch_code, (SELECT COUNT(*) FROM labs l WHERE l.branch_id = b.id) as lab_count FROM branches b WHERE b.id = %s", (branch_id,))
+        branches = cur.fetchall()
+    else:
+        cur.execute("SELECT b.id, b.branch_name as name, b.branch_name as branch_name, b.branch_code as code, b.branch_code as branch_code, (SELECT COUNT(*) FROM labs l WHERE l.branch_id = b.id) as lab_count FROM branches b ORDER BY b.id")
+        branches = cur.fetchall()
+
+    conn.close()
+
+    return render_template("student_dashboard.html",
+        user_name=session.get("user_name"),
+        branch_id=branch_id,
+        user_role=session.get("role"),
+        branches=branches)
 
 # ============ 3. BRANCH / LABS / ALL LABS / EQUIPMENT ============
 @app.route("/branches")
@@ -811,135 +844,257 @@ def api_run_code():
 # ============ 7. REAL ASSIGNMENT + MY LABS (Student Real Data) ============
 @app.route("/assignments")
 def assignments_page():
-    if not login_required(): 
+    if not login_required():
         return redirect(url_for("login_page"))
     return render_template("assignments.html",
         user_name=session.get("user_name"),
         user_role=session.get("role"),
         branch_id=session.get("branch_id"))
 
-
-# ================= 1. LIST - Student ko Feedback ke saath =================
+# ================= 1. LIST - Real Time =================
+# Teacher sees all assignments. Student sees all assignments + his own status / marks
 @app.route('/api/assignments/list')
 def api_assignments_list():
-    if not login_required(): return jsonify([])
-    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    if not login_required():
+        return jsonify([])
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
     role = session.get('role') or session.get('user_role')
     try:
-        # 1. Pehle saare assignments lao - Bina kisi filter ke
+        # Get all assignments - newest first so teacher's new assignment shows on top instantly
         cur.execute("SELECT * FROM assignments ORDER BY created_at DESC")
         data = cur.fetchall()
 
-        # 2. Agar Student hai to uska submission alag se lao
         if role == 'student':
+            # Get this student's answers status
             try:
-                cur.execute("SELECT * FROM assignment_submissions WHERE student_id=%s", (session.get('user_id'),))
-                subs = cur.fetchall()
+                cur.execute("SELECT assignment_id, COUNT(*) as answered FROM assignment_answers WHERE student_id = %s GROUP BY assignment_id", (session.get('user_id'),))
+                answered_map = {r['assignment_id']: r['answered'] for r in cur.fetchall()}
+                # Get checked total marks
+                cur.execute("SELECT assignment_id, total FROM assignment_submissions2 WHERE student_id = %s", (session.get('user_id'),))
+                total_map = {r['assignment_id']: r['total'] for r in cur.fetchall()}
             except Exception as e:
-                print("SUBMISSION TABLE ERROR:", e)
-                subs = []
-            sub_map = {}
-            for s in subs:
-                sub_map[s['assignment_id']] = s
+                print("SUBMISSION FETCH ERROR:", e)
+                answered_map = {}
+                total_map = {}
 
             for d in data:
-                s = sub_map.get(d['id'])
-                if s:
+                if d['id'] in answered_map:
                     d['is_submitted'] = 1
-                    d['my_feedback'] = s.get('feedback')
-                    d['my_marks'] = s.get('marks')
-                    d['my_file'] = s.get('file_name')
-                    d['status'] = 'reviewed' if s.get('feedback') else 'submitted'
+                    d['status'] = 'checked' if total_map.get(d['id']) is not None else 'submitted'
+                    d['my_marks'] = total_map.get(d['id'])
                 else:
                     d['is_submitted'] = 0
-                    d['my_feedback'] = None
-                    d['my_marks'] = None
-                    d['my_file'] = None
                     d['status'] = 'pending'
+                    d['my_marks'] = None
         else:
             for d in data:
-                d['status'] = 'pending'
+                d['status'] = 'published'
 
         for d in data:
             d['due'] = d['due_date'].strftime('%d %b %Y') if d.get('due_date') and hasattr(d['due_date'], 'strftime') else str(d.get('due_date') or 'No due date')
+            # Frontend needs both names
+            d['due_date_str'] = d['due']
 
     except Exception as e:
         print("LIST ERROR:", e)
         import traceback; traceback.print_exc()
-        data=[]
-    finally: conn.close()
+        data = []
+    finally:
+        conn.close()
     return jsonify(data)
 
-@app.route('/api/assignment/create', methods=['POST'])
-def api_assignment_create():
-    if not is_teacher() and not is_admin(): 
-        return jsonify({"success": False, "message":"Teacher/Admin only - Your role is: " + str(session.get('role'))}), 403
+# ================= 2. CREATE - Question Paper Style =================
+# Teacher creates assignment with questions one by one. No dummy assignment.
+@app.route('/api/assignment/create-paper', methods=['POST'])
+def api_assignment_create_paper():
+    if session.get('role') not in ['teacher', 'admin']:
+        return jsonify({"success": False, "message": "Teacher/Admin only - Your role is: " + str(session.get('role'))}), 403
     try:
         data = request.get_json() or {}
-        print("CREATE DATA RECEIVED:", data)  # Render Logs me dikhega
-        print("TEACHER ID:", session.get('user_id'), "ROLE:", session.get('role'))
+        print("CREATE PAPER RECEIVED:", data)
 
         title = data.get('title')
+        questions = data.get('questions') or []
         if not title:
             return jsonify({"success": False, "message": "Title is required"}), 400
+        if not questions:
+            return jsonify({"success": False, "message": "At least 1 Question is required"}), 400
 
         branch_id = data.get('branch_id')
         if not branch_id or str(branch_id).strip() == '' or str(branch_id) == 'null':
             branch_id = None
-        lab_id = data.get('lab_id')
-        if not lab_id or str(lab_id).strip() == '' or str(lab_id) == 'null':
-            lab_id = None
-        
+
         due = data.get('due_date') or data.get('due')
         if not due or str(due).strip() == '':
             due = None
 
-        conn = get_db_connection(); cur = conn.cursor()
-        cur.execute("INSERT INTO assignments (title, subject, description, due_date, branch_id, lab_id, created_by) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-                    (title, data.get('subject') or 'General', data.get('description') or '', due, branch_id, lab_id, session.get('user_id')))
+        total_marks = sum(int(q.get('marks') or 10) for q in questions)
+
+        conn = get_db_connection()
+        cur = conn.cursor()
+
+        # Create tables if not exist
+        cur.execute("""CREATE TABLE IF NOT EXISTS assignment_questions (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            assignment_id INT,
+            question TEXT,
+            marks INT DEFAULT 10
+        )""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS assignment_answers (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            assignment_id INT,
+            student_id INT,
+            question_id INT,
+            answer TEXT,
+            obtained INT DEFAULT NULL
+        )""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS assignment_submissions2 (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            assignment_id INT,
+            student_id INT,
+            total INT DEFAULT NULL,
+            status VARCHAR(20) DEFAULT 'submitted',
+            UNIQUE KEY uniq_sub (assignment_id, student_id)
+        )""")
         conn.commit()
-        print("ASSIGNMENT SAVED ID:", cur.lastrowid)
+
+        # Save Assignment
+        cur.execute("INSERT INTO assignments (title, subject, description, due_date, branch_id, created_by, time_limit, total_marks) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                    (title, data.get('subject') or 'General', data.get('description') or '', due, branch_id, session.get('user_id'), int(data.get('time_limit') or 30), total_marks))
+        aid = cur.lastrowid
+
+        # Save Questions
+        for q in questions:
+            cur.execute("INSERT INTO assignment_questions (assignment_id, question, marks) VALUES (%s,%s,%s)",
+                        (aid, q['question'], int(q.get('marks') or 10)))
+        conn.commit()
+        print("ASSIGNMENT PAPER SAVED ID:", aid)
         conn.close()
-        return jsonify({"success": True, "message": "Assignment Published!"})
+        return jsonify({"success": True, "message": "Assignment Published! Students can see it now."})
     except Exception as e:
-        print("CREATE FAILED:", e)
+        print("CREATE PAPER FAILED:", e)
         import traceback; traceback.print_exc()
         return jsonify({"success": False, "message": "Save Failed: " + str(e)}), 500
 
-# DEBUG - Kitne assignments DB me hai, ye check karne ke liye
-@app.route('/api/debug/assignments')
-def debug_assignments():
-    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
-    cur.execute("SELECT id, title, subject, branch_id, created_by, created_at FROM assignments ORDER BY id DESC LIMIT 20")
-    data = cur.fetchall(); conn.close()
-    return jsonify({"total": len(data), "data": data, "your_role": session.get('role'), "your_id": session.get('user_id')})
+# ================= 3. GET PAPER - Student opens assignment =================
+@app.route('/api/assignment/paper/<int:aid>')
+def api_assignment_paper(aid):
+    if not login_required():
+        return jsonify({"assignment": None, "questions": []})
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+    cur.execute("SELECT * FROM assignments WHERE id = %s", (aid,))
+    a = cur.fetchone()
+    cur.execute("SELECT * FROM assignment_questions WHERE assignment_id = %s ORDER BY id", (aid,))
+    qs = cur.fetchall()
+    conn.close()
+    return jsonify({"assignment": a, "questions": qs})
 
-@app.route('/api/assignment/submit', methods=['POST'])
-def api_assignment_submit():
+# ================= 4. START - Timer starts when student opens =================
+@app.route('/api/assignment/start/<int:aid>', methods=['POST'])
+def api_assignment_start(aid):
+    if not login_required():
+        return jsonify({"success": False})
+    # We do not block re-open, timer is handled on frontend
+    return jsonify({"success": True, "message": "Timer Started"})
+
+# ================= 5. SUBMIT - Student types answers, No File =================
+@app.route('/api/assignment/submit-paper', methods=['POST'])
+def api_assignment_submit_paper():
     if not login_required():
         return jsonify({"success": False, "message": "Login required"}), 401
     if session.get('role') != 'student':
         return jsonify({"success": False, "message": "Only student can submit"}), 403
-    assignment_id = request.form.get('assignment_id')
-    file = request.files.get('file')
-    if not assignment_id:
-        return jsonify({"success": False, "message": "Assignment ID missing"})
-    if not file or file.filename == '':
-        return jsonify({"success": False, "message": "Please select a File or Screenshot"}), 400
-    filename = str(int(time.time())) + "_" + secure_filename(file.filename)
-    os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-    file.save(os.path.join(UPLOAD_FOLDER, filename))
+    try:
+        data = request.get_json() or {}
+        assignment_id = data.get('assignment_id')
+        answers = data.get('answers') or []
+        if not assignment_id:
+            return jsonify({"success": False, "message": "Assignment ID missing"}), 400
+        if not answers:
+            return jsonify({"success": False, "message": "Please answer at least 1 question"}), 400
+
+        conn = get_db_connection()
+        cur = conn.cursor()
+        # Remove old answers if student re-submits
+        cur.execute("DELETE FROM assignment_answers WHERE assignment_id = %s AND student_id = %s", (assignment_id, session.get('user_id')))
+        for ans in answers:
+            cur.execute("INSERT INTO assignment_answers (assignment_id, student_id, question_id, answer) VALUES (%s,%s,%s,%s)",
+                        (assignment_id, session.get('user_id'), ans['question_id'], ans['answer']))
+        # Mark as submitted
+        cur.execute("INSERT INTO assignment_submissions2 (assignment_id, student_id, status) VALUES (%s,%s,'submitted') ON DUPLICATE KEY UPDATE status='submitted', total=NULL",
+                    (assignment_id, session.get('user_id')))
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": "Assignment Submitted Successfully! Teacher will check it."})
+    except Exception as e:
+        print("SUBMIT PAPER FAILED:", e)
+        import traceback; traceback.print_exc()
+        return jsonify({"success": False, "message": "Submit Failed: " + str(e)}), 500
+
+# ================= 6. TEACHER - Who submitted? =================
+@app.route('/api/assignment/submissions/<int:aid>')
+def api_assignment_submissions(aid):
+    if session.get('role') not in ['teacher', 'admin']:
+        return jsonify([]), 403
     conn = get_db_connection()
-    cur = conn.cursor()
-    cur.execute("SELECT id FROM assignment_submissions WHERE assignment_id=%s AND student_id=%s", (assignment_id, session.get('user_id')))
-    old = cur.fetchone()
-    if old:
-        cur.execute("UPDATE assignment_submissions SET file_name=%s, status='submitted', feedback='', marks=NULL WHERE id=%s", (filename, old[0]))
-    else:
-        cur.execute("INSERT INTO assignment_submissions (assignment_id, student_id, file_name, status) VALUES (%s,%s,%s,'submitted')", (assignment_id, session.get('user_id'), filename))
-    conn.commit()
+    cur = conn.cursor(dictionary=True)
+    cur.execute("""SELECT DISTINCT u.id as student_id, u.name as student_name, u.email,
+        (SELECT total FROM assignment_submissions2 s WHERE s.assignment_id=%s AND s.student_id=u.id LIMIT 1) as total
+        FROM assignment_answers a JOIN users u ON u.id = a.student_id
+        WHERE a.assignment_id = %s""", (aid, aid))
+    students = cur.fetchall()
     conn.close()
-    return jsonify({"success": True, "message": "Assignment Submitted Successfully!"})
+    return jsonify(students)
+
+# ================= 7. TEACHER - Check one student's answers =================
+@app.route('/api/assignment/check/<int:aid>/<int:sid>')
+def api_assignment_check(aid, sid):
+    if session.get('role') not in ['teacher', 'admin']:
+        return jsonify([]), 403
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+    cur.execute("""SELECT q.id as question_id, q.question, q.marks, a.answer, a.obtained
+        FROM assignment_questions q
+        LEFT JOIN assignment_answers a ON a.question_id = q.id AND a.student_id = %s
+        WHERE q.assignment_id = %s ORDER BY q.id""", (sid, aid))
+    rows = cur.fetchall()
+    conn.close()
+    return jsonify(rows)
+
+# ================= 8. TEACHER - Give marks question-wise, Total auto =================
+@app.route('/api/assignment/grade', methods=['POST'])
+def api_assignment_grade():
+    if session.get('role') not in ['teacher', 'admin']:
+        return jsonify({"success": False, "message": "Teacher only"}), 403
+    try:
+        data = request.get_json() or {}
+        conn = get_db_connection()
+        cur = conn.cursor()
+        total = 0
+        for g in data.get('grades', []):
+            cur.execute("UPDATE assignment_answers SET obtained = %s WHERE assignment_id = %s AND student_id = %s AND question_id = %s",
+                        (int(g['obtained'] or 0), data['assignment_id'], data['student_id'], g['question_id']))
+            total += int(g['obtained'] or 0)
+        cur.execute("UPDATE assignment_submissions2 SET total = %s, status = 'checked' WHERE assignment_id = %s AND student_id = %s",
+                    (total, data['assignment_id'], data['student_id']))
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": f"Checked! Total Marks: {total}"})
+    except Exception as e:
+        print("GRADE FAILED:", e)
+        return jsonify({"success": False, "message": str(e)}), 500
+
+# ================= DEBUG =================
+@app.route('/api/debug/assignments')
+def debug_assignments():
+    conn = get_db_connection()
+    cur = conn.cursor(dictionary=True)
+    cur.execute("SELECT id, title, subject, branch_id, created_by, created_at FROM assignments ORDER BY id DESC LIMIT 20")
+    data = cur.fetchall()
+    conn.close()
+    return jsonify({"total": len(data), "data": data, "your_role": session.get('role'), "your_id": session.get('user_id')})
 
 # ================= 5. YE PAGE ROUTE BHI ADD KARO - Nahi to 404 aayega =================
 
