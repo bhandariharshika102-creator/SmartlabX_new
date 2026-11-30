@@ -1517,39 +1517,23 @@ def lab_equipment_page(lab_id):
         return redirect(url_for('labs', branch_id=session.get('branch_id')))
     cur.execute("SELECT * FROM equipment WHERE lab_id=%s ORDER BY id", (lab_id,)); equipments = cur.fetchall(); conn.close()
     return render_template("lab_equipment.html", lab=lab, equipments=equipments, equipment=equipments, is_admin=is_admin(), is_teacher=is_teacher(), is_student=is_student())
-@app.route('/api/debug/check/<int:aid>')
-def debug_check(aid):
-    if session.get('role') not in ['teacher','admin','student']:
-        return jsonify({"error":"login first"}), 403
+@app.route('/api/debug/all-submissions')
+def debug_all_submissions():
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
-    out = {"assignment_id": aid, "your_id": session.get('user_id'), "your_role": session.get('role')}
-    # 1. Assignment exists?
-    try:
-        cur.execute("SELECT * FROM assignments WHERE id=%s", (aid,))
-        out["assignment"] = cur.fetchone()
-    except Exception as e:
-        out["assignment_error"] = str(e)
-    # 2. Questions?
-    try:
-        cur.execute("SELECT id, question FROM assignment_questions WHERE assignment_id=%s", (aid,))
-        out["questions"] = cur.fetchall()
-    except Exception as e:
-        out["questions_error"] = str(e)
-    # 3. Check all 3 tables
+    out = {}
     for tbl in ['assignment_answers','assignment_submissions2','assignment_submissions']:
         try:
-            cur.execute(f"SELECT * FROM {tbl} WHERE assignment_id=%s LIMIT 10", (aid,))
+            cur.execute(f"SELECT * FROM {tbl} ORDER BY id DESC LIMIT 10")
             out[tbl] = cur.fetchall()
         except Exception as e:
-            out[tbl+"_error"] = str(e)
+            out[tbl] = f"ERROR: {e}"
             conn.rollback()
-    # 4. Users
     try:
-        cur.execute("SELECT id, email FROM users LIMIT 10")
-        out["users_sample"] = cur.fetchall()
+        cur.execute("SELECT id, title FROM assignments ORDER BY id DESC")
+        out["all_assignments"] = cur.fetchall()
     except Exception as e:
-        out["users_error"] = str(e)
+        out["all_assignments"] = str(e)
     conn.close()
     return jsonify(out)
 if __name__ == '__main__':
