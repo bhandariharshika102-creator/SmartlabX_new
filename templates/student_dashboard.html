@@ -25,18 +25,13 @@ body{background:#f5f7fb;display:flex;min-height:100vh}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .btn{padding:11px 16px;border:none;border-radius:8px;font-weight:600;cursor:pointer}
 .btn-primary{background:#4f46e5;color:white;width:100%}
-.btn-green{background:#16a34a;color:white}
 .badge{padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600}
 .badge-pending{background:#fef3c7;color:#d97706}
 .badge-submitted{background:#dbeafe;color:#2563eb}
 .badge-reviewed{background:#dcfce7;color:#16a34a}
 input,textarea,select{width:100%;padding:10px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:13px;margin-bottom:10px;outline:none}
-input:focus,textarea:focus{border-color:#4f46e5}
 .upload-box{border:2px dashed #cbd5e1;border-radius:12px;padding:18px;text-align:center;cursor:pointer;background:#f8fafc}
 table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{padding:10px;border-bottom:1px solid #eef2f7;text-align:left}
-.live-dot{width:8px;height:8px;background:#22c55e;border-radius:50%;display:inline-block;animation:blink 1s infinite}
-@keyframes blink{50%{opacity:.3}}
 </style>
 </head>
 <body>
@@ -56,21 +51,17 @@ th,td{padding:10px;border-bottom:1px solid #eef2f7;text-align:left}
   <div class="topbar"><div><b>Student Dashboard</b> <span style="font-size:11px;color:#64748b">Learn, Submit & Track</span></div><div style="font-size:12px;background:#eef2ff;padding:6px 12px;border-radius:20px;color:#4f46e5">Welcome, {{ user_name }}</div></div>
   <div class="content">
     <div class="banner"><h3>Welcome Back, {{ user_name }} 👋</h3><p>View your assignments, submit work, check teacher feedback and report lab issues.</p></div>
-
     <div class="stats">
       <div class="stat"><div><div class="num" id="totalAssign">0</div><div class="lbl">TOTAL ASSIGNMENTS</div></div><div style="color:#4f46e5"><i class="fa-solid fa-book"></i></div></div>
       <div class="stat"><div><div class="num" id="pendingAssign">0</div><div class="lbl">PENDING</div></div><div style="color:#d97706"><i class="fa-solid fa-clock"></i></div></div>
       <div class="stat"><div><div class="num" id="submittedAssign">0</div><div class="lbl">SUBMITTED</div></div><div style="color:#2563eb"><i class="fa-solid fa-check"></i></div></div>
       <div class="stat"><div><div class="num" id="reviewedAssign">0</div><div class="lbl">REVIEWED</div></div><div style="color:#16a34a"><i class="fa-solid fa-star"></i></div></div>
     </div>
-
     <div class="grid2">
-      <!-- ASSIGNMENTS -->
       <div class="card">
         <h4><i class="fa-solid fa-book"></i> My Assignments <span style="font-size:11px;color:#16a34a">- Live</span></h4>
         <div id="assignmentList" style="margin-top:12px">Loading assignments...</div>
       </div>
-      <!-- MAINTENANCE -->
       <div class="card">
         <h4><i class="fa-solid fa-screwdriver-wrench"></i> Report Maintenance Issue</h4>
         <p style="font-size:12px;color:#64748b;margin:8px 0">If any equipment is not working, report here. Admin will take action.</p>
@@ -85,8 +76,6 @@ th,td{padding:10px;border-bottom:1px solid #eef2f7;text-align:left}
         <div id="myMaintenance" style="margin-top:8px;font-size:13px">Loading...</div>
       </div>
     </div>
-
-    <!-- FEEDBACK BOX -->
     <div class="card">
       <h4><i class="fa-solid fa-comment"></i> Teacher Feedback</h4>
       <div id="feedbackList" style="margin-top:10px;font-size:13px">No feedback yet. Submit an assignment to get feedback.</div>
@@ -96,58 +85,72 @@ th,td{padding:10px;border-bottom:1px solid #eef2f7;text-align:left}
 
 <script>
 async function loadStudent(){
-  // Assignments
-  let res = await fetch('/api/assignments/list');
-  let data = await res.json();
-  let list = document.getElementById('assignmentList');
-  let fbBox = document.getElementById('feedbackList');
-  if(!data || data.length===0){ list.innerHTML = "No assignments yet."; return; }
-  document.getElementById('totalAssign').innerText = data.length;
-  document.getElementById('pendingAssign').innerText = data.filter(d=>d.status==='pending').length;
-  document.getElementById('submittedAssign').innerText = data.filter(d=>d.status==='submitted').length;
-  document.getElementById('reviewedAssign').innerText = data.filter(d=>d.my_feedback).length;
+  try{
+    let res = await fetch('/api/assignments/list');
+    let text = await res.text();
+    if(text.startsWith("<!")){ document.getElementById('assignmentList').innerHTML = "Session expired, please login again."; return; }
+    let data = JSON.parse(text);
+    let list = document.getElementById('assignmentList');
+    let fbBox = document.getElementById('feedbackList');
+    if(!data || data.length===0){ list.innerHTML = "No assignments yet."; return; }
+    document.getElementById('totalAssign').innerText = data.length;
+    document.getElementById('pendingAssign').innerText = data.filter(d=>d.status==='pending').length;
+    document.getElementById('submittedAssign').innerText = data.filter(d=>d.status==='submitted').length;
+    document.getElementById('reviewedAssign').innerText = data.filter(d=>d.my_feedback).length;
+    let html = '', fbHtml = '';
+    data.forEach(a=>{
+      let badge = a.status==='submitted' ? 'badge-submitted' : 'badge-pending';
+      if(a.my_feedback) badge = 'badge-reviewed';
+      html += `<div style="border:1px solid #eef2f7;padding:12px;border-radius:10px;margin-bottom:10px">
+        <b>${a.title}</b> <span class="badge ${badge}">${a.my_feedback ? 'Reviewed' : a.status}</span>
+        <div style="font-size:12px;color:#64748b;margin:4px 0">${a.subject} | Due: ${a.due}</div>
+        <p style="font-size:13px">${a.description || ''}</p>
+        ${a.my_file ? `<div style="font-size:12px">Submitted File: <b>${a.my_file}</b></div>` : ''}
+        <div class="upload-box" style="margin-top:8px" onclick="document.getElementById('file-${a.id}').click()">
+          <span style="font-size:12px">Click to Upload File</span><input type="file" id="file-${a.id}" hidden>
+        </div>
+        <button class="btn btn-primary" style="margin-top:8px" onclick="submitAssign(${a.id})">Submit Assignment</button>
+      </div>`;
+      if(a.my_feedback){
+        fbHtml += `<div style="background:#f0fdf4;padding:12px;border-radius:8px;border:1px solid #bbf7d0;margin-bottom:8px"><b>${a.title} - Marks: ${a.my_marks || '-'} / 10</b><br>${a.my_feedback}</div>`;
+      }
+    });
+    list.innerHTML = html;
+    if(fbHtml) fbBox.innerHTML = fbHtml;
+  }catch(e){ console.log("Load error", e); }
 
-  let html = '', fbHtml = '';
-  data.forEach(a=>{
-    let badge = a.status==='submitted' ? 'badge-submitted' : 'badge-pending';
-    if(a.my_feedback) badge = 'badge-reviewed';
-    html += `<div style="border:1px solid #eef2f7;padding:12px;border-radius:10px;margin-bottom:10px">
-      <b>${a.title}</b> <span class="badge ${badge}">${a.my_feedback ? 'Reviewed' : a.status}</span>
-      <div style="font-size:12px;color:#64748b;margin:4px 0">${a.subject} | Due: ${a.due}</div>
-      <p style="font-size:13px">${a.description || ''}</p>
-      ${a.my_file ? `<div style="font-size:12px">Submitted File: <b>${a.my_file}</b></div>` : ''}
-      <div class="upload-box" style="margin-top:8px" onclick="document.getElementById('file-${a.id}').click()">
-        <span style="font-size:12px">Click to Upload File</span><input type="file" id="file-${a.id}" hidden>
-      </div>
-      <button class="btn btn-primary" style="margin-top:8px" onclick="submitAssign(${a.id})">Submit Assignment</button>
-    </div>`;
-    if(a.my_feedback){
-      fbHtml += `<div style="background:#f0fdf4;padding:12px;border-radius:8px;border:1px solid #bbf7d0;margin-bottom:8px"><b>${a.title} - Marks: ${a.my_marks || '-'} / 10</b><br>${a.my_feedback}</div>`;
-    }
-  });
-  list.innerHTML = html;
-  if(fbHtml) fbBox.innerHTML = fbHtml;
-
-  // Maintenance - My Only
-  let mRes = await fetch('/api/maintenance/list');
-  let mData = await mRes.json();
-  let mList = mData.data || mData || [];
-  // Backend already filters for student, but extra filter for safety
-  let myM = mList.filter(x => x.student === "{{ user_name }}" || true);
-  if(myM.length===0) document.getElementById('myMaintenance').innerHTML = "No requests yet.";
-  else document.getElementById('myMaintenance').innerHTML = myM.slice(0,5).map(x=>`<div style="padding:8px;border-bottom:1px solid #eef2f7">${x.equipment || x.equipment_name} - <span class="badge ${x.status==='Completed'?'badge-reviewed':x.status==='In Progress'?'badge-submitted':'badge-pending'}">${x.status}</span></div>`).join('');
+  try{
+    let mRes = await fetch('/api/maintenance/list');
+    let mText = await mRes.text();
+    if(mText.startsWith("<!")) return;
+    let mData = JSON.parse(mText);
+    let mList = mData.data || mData || [];
+    if(mList.length===0) document.getElementById('myMaintenance').innerHTML = "No requests yet.";
+    else document.getElementById('myMaintenance').innerHTML = mList.slice(0,5).map(x=>`<div style="padding:8px;border-bottom:1px solid #eef2f7">${x.equipment || x.equipment_name} - <span class="badge">${x.status}</span></div>`).join('');
+  }catch(e){}
 }
 
+// ===== FIXED SUBMIT - Ab ye wala error nahi aayega =====
 async function submitAssign(id){
   let file = document.getElementById('file-'+id).files[0];
   if(!file){ alert("Please select a file first"); return; }
   let fd = new FormData();
   fd.append('assignment_id', id);
   fd.append('file', file);
-  let res = await fetch('/api/assignment/submit', {method:'POST', body: fd});
-  let j = await res.json();
-  alert(j.message);
-  loadStudent();
+  try{
+    let res = await fetch('/api/assignment/submit', {method:'POST', body: fd});
+    let text = await res.text();
+    console.log("Server reply:", text);
+    if(text.startsWith("<!")){
+      alert("Server Error! app.py me UPLOAD_FOLDER check karo. Ya dobara Login karo.");
+      return;
+    }
+    let j = JSON.parse(text);
+    alert(j.message);
+    if(j.success) loadStudent();
+  }catch(e){
+    alert("Upload Failed: " + e.message);
+  }
 }
 
 async function createMaintenance(){
@@ -159,7 +162,6 @@ async function createMaintenance(){
   document.getElementById('mMsg').style.color = '#16a34a';
   loadStudent();
 }
-
 setInterval(loadStudent, 5000);
 loadStudent();
 </script>
