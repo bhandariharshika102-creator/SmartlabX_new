@@ -1,31 +1,141 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Student Dashboard - SmartLabX</title>
-<style>*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Arial}body{background:#eef0ff}.topbar{background:linear-gradient(90deg,#6d5df6,#8a7cff);color:#fff;padding:14px 28px;display:flex;justify-content:space-between}.topbar a{color:#fff;text-decoration:none;margin-left:20px;font-size:14px}.main{max-width:1150px;margin:0 auto;padding:30px 20px}.card{background:#fff;border-radius:18px;padding:28px;box-shadow:0 4px 18px rgba(0,0,0,.06);margin-bottom:22px}.btn-open{display:inline-block;background:linear-gradient(90deg,#6d5df6,#8a7cff);color:#fff;padding:9px 20px;border-radius:9px;text-decoration:none;font-size:13px;font-weight:600;border:none;cursor:pointer}.timer{background:#fff1f1;color:#e11d48;padding:10px;border-radius:10px;text-align:center;font-weight:800;margin:10px 0;display:none}textarea{width:100%;padding:12px;border:1.5px solid #e5e5e5;border-radius:10px;margin:8px 0} .qans{border:1px solid #eee;padding:15px;border-radius:12px;margin:10px 0}</style></head>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Dashboard - SmartLabX</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Arial}
+body{background:#eef0ff}
+.topbar{background:linear-gradient(90deg,#6d5df6,#8a7cff);color:#fff;padding:14px 28px;display:flex;justify-content:space-between;align-items:center}
+.topbar a{color:#fff;text-decoration:none;margin-left:20px;font-size:14px}
+.main{max-width:1150px;margin:0 auto;padding:30px 20px}
+.card{background:#fff;border-radius:18px;padding:28px;box-shadow:0 4px 18px rgba(0,0,0,.06);margin-bottom:22px}
+.btn-open{display:inline-block;background:linear-gradient(90deg,#6d5df6,#8a7cff);color:#fff;padding:9px 20px;border-radius:9px;text-decoration:none;font-size:13px;font-weight:600;border:none;cursor:pointer}
+.btn-green{background:#16a34a !important}
+.timer{background:#fff1f1;color:#e11d48;padding:10px;border-radius:10px;text-align:center;font-weight:800;margin:10px 0;display:none}
+textarea{width:100%;padding:12px;border:1.5px solid #e5e5e5;border-radius:10px;margin:8px 0;font-size:14px;outline:none}
+textarea:focus{border-color:#6d5df6}
+.qans{border:1px solid #eee;padding:15px;border-radius:12px;margin:10px 0;background:#fdfdff}
+.badge{padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700}
+.badge-pending{background:#fef3c7;color:#92400e}
+.badge-submitted{background:#dbeafe;color:#1e40af}
+.badge-checked{background:#dcfce7;color:#166534}
+.assignment-item{border:1px solid #eee;padding:16px;border-radius:12px;margin:10px 0}
+</style>
+</head>
 <body>
-<div class="topbar"><b>SmartLabX</b><div><a href="/dashboard">Dashboard</a><a href="/branches">Branches</a><a href="/logout">Logout</a></div></div>
-<div class="main"><h1>Welcome, {{ user_name or 'Student' }}</h1><p style="color:#888;margin:8px 0 20px">Attempt assignments by typing answers like a quiz.</p>
-<div class="card"><h2>My Assignments</h2><p style="color:#888;font-size:13px">Click Open - Timer will start. Type answer for each question and submit.</p><div id="alist">Loading assignments...</div></div>
-<div class="card"><h2>Explore Your Branches</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;text-align:center">{% for b in branches %}<div style="background:#f9f9ff;padding:20px;border-radius:14px"><div style="font-size:28px">🏫</div><b>{{ b.name }}</b><p style="color:#888;font-size:12px">{{ b.lab_count or 0 }} Labs</p><a class="btn-open" href="/labs/{{ b.id }}">Open Branch →</a></div>{% endfor %}</div></div>
+<div class="topbar"><b>SmartLabX</b><div><a href="/dashboard">Dashboard</a><a href="/branches">Branches</a><a href="/assignments">Assignments</a><a href="/logout">Logout</a></div></div>
+<div class="main">
+<h1>Welcome, {{ user_name or 'Student' }}</h1>
+<p style="color:#888;margin:8px 0 20px">Attempt assignments by typing answers like a quiz.</p>
+
+<div class="card"><h2>My Assignments</h2>
+<p style="color:#888;font-size:13px">Click Open - Timer will start. Type answer for each question and submit.</p>
+<div id="alist">Loading assignments...</div>
 </div>
+
+<div class="card"><h2>Explore Your Branches</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;text-align:center">
+{% for b in branches %}
+<div style="background:#f9f9ff;padding:20px;border-radius:14px">
+<div style="font-size:28px">🏫</div>
+<b>{{ b.name or b.branch_name }}</b>
+<p style="color:#888;font-size:12px">{{ b.lab_count or 0 }} Labs</p>
+<a class="btn-open" href="/labs/{{ b.id }}">Open Branch →</a>
+</div>
+{% else %}
+<p style="color:#888">No branches found.</p>
+{% endfor %}
+</div>
+</div>
+</div>
+
 <script>
-let timerInt=null, currentAid=null;
+let timerInt = null;
+let currentAid = null;
+
 async function load(){
-  let r=await fetch('/api/assignments/list'); let list=await r.json(); let h='';
-  list.forEach(a=>{ h+=`<div style="border:1px solid #eee;padding:16px;border-radius:12px;margin:10px 0"><b>${a.title}</b><br><small>${a.subject||''} | Time: ${a.time_limit||30} Mins | Due: ${a.due_date||a.due||''}</small><p>${a.description||''}</p><button class="btn-open" onclick="openPaper(${a.id}, ${a.time_limit||30})">Open & Start Timer</button><div class="timer" id="timer-${a.id}"></div><div id="paper-${a.id}"></div></div>`; });
-  document.getElementById('alist').innerHTML=h||'No Assignments Yet';
+  let r = await fetch('/api/assignments/list');
+  let list = await r.json();
+  let h = '';
+  list.forEach(a=>{
+    let status = a.status || 'pending';
+    let badgeClass = 'badge-pending';
+    let badgeText = 'Pending';
+    if(status === 'submitted'){ badgeClass = 'badge-submitted'; badgeText = 'Submitted - Waiting for Checking'; }
+    if(status === 'checked'){ badgeClass = 'badge-checked'; badgeText = 'Checked - Marks: ' + (a.my_marks ?? ''); }
+    if(a.is_submitted == 1 && status === 'pending'){ badgeClass = 'badge-submitted'; badgeText = 'Submitted'; }
+
+    h += `<div class="assignment-item">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <div><b>${a.title}</b><br><small style="color:#888">${a.subject||''} | Time: ${a.time_limit||30} Mins | Due: ${a.due_date||a.due||'No due date'} | Total: ${a.total_marks||''}</small></div>
+        <span class="badge ${badgeClass}">${badgeText}</span>
+      </div>
+      <p style="margin:10px 0;color:#555">${a.description||''}</p>
+      ${a.is_submitted == 1 ? '<p style="color:#16a34a;font-weight:600">✓ Already Submitted. Wait for teacher to check.</p>' : `<button class="btn-open" onclick="openPaper(${a.id}, ${a.time_limit||30})">Open & Start Timer</button>`}
+      <div class="timer" id="timer-${a.id}"></div>
+      <div id="paper-${a.id}"></div>
+    </div>`;
+  });
+  document.getElementById('alist').innerHTML = h || 'No Assignments Yet';
 }
+
 async function openPaper(aid, mins){
-  currentAid=aid; await fetch('/api/assignment/start/'+aid,{method:'POST'});
-  let r=await fetch('/api/assignment/paper/'+aid); let j=await r.json();
-  let h=''; j.questions.forEach((q,i)=>{ h+=`<div class="qans"><b>Q${i+1} (${q.marks} Marks):</b> ${q.question}<textarea id="ans-${q.id}" rows="3" placeholder="Type your answer here..."></textarea></div>`; });
-  h+=`<button class="btn-open" style="background:#16a34a" onclick="submitPaper(${aid})">Submit Assignment</button>`;
-  document.getElementById('paper-'+aid).innerHTML=h;
-  let el=document.getElementById('timer-'+aid); el.style.display='block'; let left=mins*60; clearInterval(timerInt);
-  timerInt=setInterval(()=>{ left--; let m=Math.floor(left/60), s=left%60; el.innerText=`Time Left: ${m}:${s<10?'0':''}${s}`; if(left<=0){ clearInterval(timerInt); submitPaper(aid); alert('Time Over! Auto Submitted.'); } },1000);
+  currentAid = aid;
+  await fetch('/api/assignment/start/'+aid, {method:'POST'});
+  let r = await fetch('/api/assignment/paper/'+aid);
+  let j = await r.json();
+  if(!j.questions || !j.questions.length){
+    document.getElementById('paper-'+aid).innerHTML = '<p style="color:red">No questions found in this assignment. Please contact teacher.</p>';
+    return;
+  }
+  let h = '<h3 style="margin-top:15px">Answer All Questions:</h3>';
+  j.questions.forEach((q,i)=>{
+    h += `<div class="qans"><b>Q${i+1} (${q.marks} Marks):</b> ${q.question}<textarea id="ans-${q.id}" rows="3" placeholder="Type your answer here..."></textarea></div>`;
+  });
+  h += `<button class="btn-open btn-green" onclick="submitPaper(${aid})">Submit Assignment</button>`;
+  document.getElementById('paper-'+aid).innerHTML = h;
+
+  let el = document.getElementById('timer-'+aid);
+  el.style.display = 'block';
+  let left = mins * 60;
+  clearInterval(timerInt);
+  el.innerText = `Time Left: ${mins}:00`;
+  timerInt = setInterval(()=>{
+    left--;
+    let m = Math.floor(left/60), s = left % 60;
+    el.innerText = `Time Left: ${m}:${s<10?'0':''}${s}`;
+    if(left <= 0){
+      clearInterval(timerInt);
+      submitPaper(aid, true);
+      alert('Time Over! Auto Submitted.');
+    }
+  }, 1000);
 }
-async function submitPaper(aid){
-  let answers=[]; document.querySelectorAll('[id^="ans-"]').forEach(el=>{ answers.push({question_id:el.id.replace('ans-',''), answer:el.value}); });
-  let r=await fetch('/api/assignment/submit-paper',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({assignment_id:aid, answers})}); let j=await r.json(); clearInterval(timerInt); alert(j.message); if(j.success) location.reload();
+
+async function submitPaper(aid, auto=false){
+  // FIX: Only take answers from THIS assignment's paper div, not whole page
+  let container = document.getElementById('paper-'+aid);
+  let answers = [];
+  container.querySelectorAll('[id^="ans-"]').forEach(el=>{
+    answers.push({question_id: el.id.replace('ans-',''), answer: el.value.trim()});
+  });
+  if(!answers.length) return alert('No questions found.');
+  if(!auto && !confirm('Are you sure you want to submit? You cannot change after submit.')) return;
+
+  let r = await fetch('/api/assignment/submit-paper',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({assignment_id: aid, answers})
+  });
+  let j = await r.json();
+  clearInterval(timerInt);
+  alert(j.message);
+  if(j.success) location.reload();
 }
+
 load();
-</script></body></html>
+</script>
+</body>
+</html>
