@@ -25,7 +25,6 @@ body{background:#f5f7fb;display:flex;min-height:100vh}
 .grid2{display:grid;grid-template-columns:1fr 1.4fr;gap:18px}
 .btn{padding:11px 16px;border:none;border-radius:8px;font-weight:600;cursor:pointer}
 .btn-primary{background:#4f46e5;color:white;width:100%}
-.btn-green{background:#16a34a;color:white}
 .badge{padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600}
 .badge-pending{background:#fef3c7;color:#d97706}
 .badge-submitted{background:#dbeafe;color:#2563eb}
@@ -56,14 +55,12 @@ th,td{padding:10px;border-bottom:1px solid #eef2f7;text-align:left}
   <div class="topbar"><div><b>Teacher Dashboard</b> <span style="font-size:11px;color:#64748b">Manage Labs, Assignments & Feedback</span></div><div style="font-size:12px;background:#eef2ff;padding:6px 12px;border-radius:20px;color:#4f46e5">Welcome, {{ user_name }}</div></div>
   <div class="content">
     <div class="banner"><h3>Welcome Back, {{ user_name }} 👋</h3><p>Create assignments, review student submissions and give feedback in real time.</p></div>
-
     <div class="stats">
-      <div class="stat"><div><div class="num" id="myLabsCount">{{ labs_lab|length + labs_branch|length if labs_lab is defined else 0 }}</div><div class="lbl">MY LABS</div></div><div style="color:#4f46e5"><i class="fa-solid fa-flask-vial"></i></div></div>
+      <div class="stat"><div><div class="num">{{ labs_lab|length + labs_branch|length if labs_lab is defined else 0 }}</div><div class="lbl">MY LABS</div></div><div style="color:#4f46e5"><i class="fa-solid fa-flask-vial"></i></div></div>
       <div class="stat"><div><div class="num" id="totalAssignT">0</div><div class="lbl">ASSIGNMENTS CREATED</div></div><div style="color:#7c3aed"><i class="fa-solid fa-book"></i></div></div>
       <div class="stat"><div><div class="num" id="totalSub">0</div><div class="lbl">SUBMISSIONS</div></div><div style="color:#2563eb"><i class="fa-solid fa-file"></i></div></div>
       <div class="stat"><div><div class="num" id="totalReviewed">0</div><div class="lbl">REVIEWED</div></div><div style="color:#16a34a"><i class="fa-solid fa-check"></i></div></div>
     </div>
-
     <div class="grid2">
       <div class="card">
         <h4><i class="fa-solid fa-flask-vial"></i> My Assigned Labs</h4>
@@ -73,7 +70,6 @@ th,td{padding:10px;border-bottom:1px solid #eef2f7;text-align:left}
           {% if not labs_lab and not labs_branch %}<p style="font-size:13px;color:#64748b">No labs assigned yet. Contact Admin.</p>{% endif %}
         </div>
       </div>
-
       <div class="card">
         <h4><i class="fa-solid fa-plus"></i> Create New Assignment</h4>
         <div style="margin-top:12px">
@@ -85,7 +81,6 @@ th,td{padding:10px;border-bottom:1px solid #eef2f7;text-align:left}
         </div>
       </div>
     </div>
-
     <div class="card">
       <h4><span class="live-dot"></span> Student Submissions <span style="font-size:11px;color:#16a34a">- Auto Refresh Every 3 Sec</span></h4>
       <div style="overflow-x:auto;margin-top:12px">
@@ -95,41 +90,43 @@ th,td{padding:10px;border-bottom:1px solid #eef2f7;text-align:left}
     </div>
   </div>
 </div>
-
 <script>
 async function loadTeacher(){
-  let res = await fetch('/api/assignments/list');
-  let assigns = await res.json();
-  document.getElementById('totalAssignT').innerText = assigns.length || 0;
-
-  let sRes = await fetch('/api/assignments/submissions');
-  let sJ = await sRes.json();
-  let data = sJ.data || [];
-  document.getElementById('totalSub').innerText = data.length;
-  document.getElementById('totalReviewed').innerText = data.filter(d=>d.status==='reviewed').length;
-
-  if(data.length===0){ document.getElementById('subList').innerHTML = '<tr><td colspan="7" style="text-align:center">No submissions yet.</td></tr>'; return; }
-  let html = '';
-  data.forEach(s=>{
-    // FIXED PATH: static/images/uploads
-    let fileHtml = 'No File';
-    if(s.file_name){
-      let fileUrl = `/static/images/uploads/${s.file_name}`;
-      fileHtml = `<a href="${fileUrl}" target="_blank" class="view-btn">👁️ View</a><br><small style="color:#64748b">${s.file_name}</small>`;
-    }
-    html += `<tr>
-      <td><b>${s.student_name || 'Student'}</b></td>
-      <td>${s.assignment_title || '-'}</td>
-      <td>${fileHtml}</td>
-      <td><span class="badge ${s.status==='reviewed'?'badge-reviewed':'badge-submitted'}">${s.status}</span></td>
-      <td><input id="marks-${s.id}" value="${s.marks || ''}" placeholder="Marks" style="width:70px;padding:5px"></td>
-      <td><input id="fb-${s.id}" value="${s.feedback || ''}" placeholder="Write feedback..." style="width:180px;padding:5px"></td>
-      <td><button onclick="sendFeedback(${s.id})" style="background:#16a34a;color:white;border:none;padding:6px 12px;border-radius:6px;cursor:pointer">Send</button></td>
-    </tr>`;
-  });
-  document.getElementById('subList').innerHTML = html;
+  try{
+    let res = await fetch('/api/assignments/list');
+    let t = await res.text();
+    if(!t.startsWith("<!")){ let assigns = JSON.parse(t); document.getElementById('totalAssignT').innerText = assigns.length || 0; }
+  }catch(e){}
+  try{
+    let sRes = await fetch('/api/assignments/submissions');
+    let sText = await sRes.text();
+    if(sText.startsWith("<!")) return;
+    let sJ = JSON.parse(sText);
+    let data = sJ.data || [];
+    document.getElementById('totalSub').innerText = data.length;
+    document.getElementById('totalReviewed').innerText = data.filter(d=>d.status==='reviewed').length;
+    if(data.length===0){ document.getElementById('subList').innerHTML = '<tr><td colspan="7" style="text-align:center">No submissions yet.</td></tr>'; return; }
+    let html = '';
+    data.forEach(s=>{
+      // FIX: Ab sirf /uploads/ wala rasta, static wala nahi
+      let fileHtml = 'No File';
+      if(s.file_name){
+        let fileUrl = `/uploads/${s.file_name}`;
+        fileHtml = `<a href="${fileUrl}" target="_blank" class="view-btn">👁️ View</a><br><small style="color:#64748b">${s.file_name}</small>`;
+      }
+      html += `<tr>
+        <td><b>${s.student_name || 'Student'}</b></td>
+        <td>${s.assignment_title || '-'}</td>
+        <td>${fileHtml}</td>
+        <td><span class="badge ${s.status==='reviewed'?'badge-reviewed':'badge-submitted'}">${s.status}</span></td>
+        <td><input id="marks-${s.id}" value="${s.marks || ''}" placeholder="Marks" style="width:70px;padding:5px"></td>
+        <td><input id="fb-${s.id}" value="${s.feedback || ''}" placeholder="Write feedback..." style="width:180px;padding:5px"></td>
+        <td><button onclick="sendFeedback(${s.id})" style="background:#16a34a;color:white;border:none;padding:6px 12px;border-radius:6px;cursor:pointer">Send</button></td>
+      </tr>`;
+    });
+    document.getElementById('subList').innerHTML = html;
+  }catch(e){ console.log(e); }
 }
-
 async function createAssignment(){
   let body = {title: document.getElementById('aTitle').value, subject: document.getElementById('aSubject').value, description: document.getElementById('aDesc').value, due_date: document.getElementById('aDue').value, branch_id: "{{ session.get('branch_id','') }}", lab_id: null};
   if(!body.title || !body.subject){ alert("Please enter Title and Subject"); return; }
@@ -139,7 +136,6 @@ async function createAssignment(){
   document.getElementById('aMsg').style.color = j.success ? '#16a34a' : '#dc2626';
   if(j.success){ document.getElementById('aTitle').value=''; document.getElementById('aDesc').value=''; loadTeacher(); }
 }
-
 async function sendFeedback(id){
   let feedback = document.getElementById('fb-'+id).value;
   let marks = document.getElementById('marks-'+id).value;
@@ -149,7 +145,6 @@ async function sendFeedback(id){
   alert(j.message);
   loadTeacher();
 }
-
 setInterval(loadTeacher, 3000);
 loadTeacher();
 </script>
