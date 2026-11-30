@@ -1,131 +1,161 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Teacher Dashboard - SmartLabX</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-*{box-sizing:border-box;font-family:Arial}
-body{margin:0;background:#f0f2f5}
-.header{background:#1a73e8;color:#fff;padding:15px 20px;display:flex;justify-content:space-between;align-items:center}
-.header h2{margin:0}
-.header a{color:#fff;text-decoration:none;background:#d93025;padding:8px 14px;border-radius:6px}
-.container{max-width:900px;margin:20px auto;padding:0 15px}
-.card{background:#fff;padding:20px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,0.1);margin-bottom:20px}
-input,textarea,select{width:100%;padding:10px;margin:8px 0;border:1px solid #ccc;border-radius:6px}
-button{background:#1a73e8;color:#fff;border:none;padding:10px 18px;border-radius:6px;cursor:pointer}
-button.green{background:#188038}
-.quiz-item{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eee;padding:10px 0}
-.q-block{border:1px solid #ddd;padding:12px;border-radius:8px;margin-bottom:12px;background:#f9f9f9}
+* { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI', Arial, sans-serif; }
+body { background:#eef0ff; }
+.topbar { background: linear-gradient(90deg, #6d5df6, #8a7cff); color:white; padding:14px 28px; display:flex; justify-content:space-between; align-items:center; }
+.topbar b { font-size:19px; }
+.topbar a { color:white; text-decoration:none; margin-left:22px; font-size:14px; }
+.main { max-width:1150px; margin:0 auto; padding:30px 20px; }
+.main h1 { font-size:28px; color:#1a1a1a; }
+.main p.sub { color:#7a7a7a; font-size:14px; margin:8px 0 25px; }
+.stats { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:16px; margin-bottom:25px; }
+.stat { background:white; border-radius:16px; padding:20px; box-shadow:0 4px 18px rgba(0,0,0,0.06); }
+.stat b { font-size:26px; display:block; }
+.stat span { color:#888; font-size:13px; }
+.card { background:white; border-radius:18px; padding:28px; box-shadow:0 4px 18px rgba(0,0,0,0.06); margin-bottom:22px; }
+.card h2 { font-size:21px; margin-bottom:5px; }
+.card p.desc { color:#888; font-size:13px; margin-bottom:20px; }
+label { font-size:13px; font-weight:600; display:block; margin:14px 0 6px; color:#333; }
+input, textarea, select { width:100%; padding:12px; border:1.5px solid #e5e5e5; border-radius:10px; font-size:14px; outline:none; background:#fcfcff; }
+input:focus, textarea:focus, select:focus { border-color:#6d5df6; }
+.row { display:flex; gap:12px; }
+.row > div { flex:1; }
+.btn-publish { width:100%; background:linear-gradient(90deg,#6d5df6,#8a7cff); color:white; border:none; padding:14px; border-radius:10px; font-size:15px; font-weight:700; margin-top:22px; cursor:pointer; }
+.btn-open { display:inline-block; background:linear-gradient(90deg,#6d5df6,#8a7cff); color:white; padding:9px 20px; border-radius:9px; text-decoration:none; font-size:13px; font-weight:600; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(205px, 1fr)); gap:20px; }
+.branch-card { background:white; border-radius:18px; padding:28px 15px 22px; box-shadow:0 4px 18px rgba(0,0,0,0.06); text-align:center; }
+.icon-circle { width:58px; height:58px; background:#e9e7ff; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:29px; margin:0 auto 12px; }
+.code-badge { background:#f0f0f0; color:#666; font-size:11px; font-weight:600; padding:4px 10px; border-radius:20px; display:inline-block; }
+.assign-item { border:1px solid #eee; padding:16px; border-radius:12px; margin:10px 0; display:flex; justify-content:space-between; align-items:center; }
+.assign-item b { font-size:15px; }
+.assign-item small { color:#888; }
+.msg { text-align:center; margin-top:12px; font-size:14px; color:green; }
 </style>
 </head>
 <body>
-<div class="header">
-  <h2>👩‍🏫 Teacher Dashboard</h2>
-  <a href="/logout">Logout</a>
+<div class="topbar">
+  <b>SmartLabX</b>
+  <div><a href="/dashboard">Dashboard</a><a href="/branches">Branches</a><a href="/quiz">Quiz</a><a href="/logout">Logout</a></div>
 </div>
 
-<div class="container">
-  <!-- LIVE LAB -->
-  <div class="card">
-    <h3>🌡️ Live Lab - IoT Sensor</h3>
-    <p>Temp: <b id="liveTemp">--</b> °C | Humidity: <b id="liveHum">--</b> %</p>
-    <p><small id="liveTime">Waiting for ESP data...</small></p>
-    <button onclick="loadLive()">Refresh Live Data</button>
+<div class="main">
+  <h1>Welcome, {{ user_name or 'Teacher' }} 👋</h1>
+  <p class="sub">Manage your branches, labs, quizzes and assignments from here.</p>
+
+  <div class="stats">
+    <div class="stat"><b id="total_branches">-</b><span>Total Branches</span></div>
+    <div class="stat"><b id="total_assign">-</b><span>Total Assignments</span></div>
+    <div class="stat"><b id="total_sub">-</b><span>Total Submissions</span></div>
+    <div class="stat"><b>Teacher</b><span>Your Role</span></div>
   </div>
 
-  <!-- CREATE QUIZ -->
+  <!-- ===== CREATE ASSIGNMENT - TOP ME HI ===== -->
   <div class="card">
-    <h3>📝 Create New Quiz</h3>
-    <input id="quizTitle" placeholder="Quiz Title - Ex: Science Chapter 1 Test">
-    <div id="questionsBox"></div>
-    <button onclick="addQuestion()">+ Add Question</button>
-    <br><br>
-    <button class="green" onclick="saveQuiz()">✅ Publish Quiz for Students</button>
+    <h2>Create Assignment</h2>
+    <p class="desc">Fill details below. Students will see this in their dashboard and timer will start when they open it.</p>
+
+    <label>Assignment Title *</label>
+    <input id="a_title" placeholder="e.g. Physics Lab Report - Experiment 5">
+
+    <div class="row">
+      <div><label>Subject</label><input id="a_subject" placeholder="e.g. Physics"></div>
+      <div><label>Total Marks</label><input id="a_marks" type="number" value="100"></div>
+    </div>
+
+    <div class="row">
+      <div><label>Time Limit (Minutes) *</label><input id="a_time" type="number" value="30" min="1"></div>
+      <div><label>Due Date</label><input id="a_due" type="date"></div>
+    </div>
+
+    <label>Branch (Optional)</label>
+    <select id="a_branch"><option value="">All Branches</option>{% for b in branches %}<option value="{{ b.id }}">{{ b.branch_name or b.name }}</option>{% endfor %}</select>
+
+    <label>Description / Instructions</label>
+    <textarea id="a_desc" rows="4" placeholder="Write what students have to do..."></textarea>
+
+    <button class="btn-publish" onclick="createAssign()">Publish Assignment →</button>
+    <p class="msg" id="a_msg"></p>
   </div>
 
-  <!-- MY QUIZZES -->
+  <!-- ===== MY ASSIGNMENTS ===== -->
   <div class="card">
-    <h3>📚 My Quizzes & Results</h3>
-    <div id="myQuizzes">Loading...</div>
+    <h2>My Assignments</h2>
+    <p class="desc">All assignments you created. Students attempt with timer.</p>
+    <div id="assign_list">Loading assignments...</div>
   </div>
 
-  <!-- RESULTS -->
-  <div class="card" id="resultCard" style="display:none">
-    <h3>🏆 Results - <span id="resultQuizTitle"></span></h3>
-    <div id="resultList"></div>
+  <!-- ===== MY BRANCHES ===== -->
+  <div class="card">
+    <h2>My Branches</h2>
+    <p class="desc">Select your branch to explore its laboratories.</p>
+    <div class="grid">
+      {% if branches %}
+        {% for b in branches %}
+        <div class="branch-card">
+          <div class="icon-circle">🏫</div>
+          <span class="code-badge">{{ b.branch_code or b.code or (b.branch_name or b.name)[:3]|upper }}</span>
+          <h3 style="font-size:15.5px;margin:12px 0 6px">{{ b.branch_name or b.name }}</h3>
+          <span style="font-size:12.5px;color:#999">{{ b.branch_name or b.name }} laboratories</span>
+          <p style="font-size:12px;color:#999;margin-top:6px">{{ b.lab_count or 0 }} Labs</p>
+          <a class="btn-open" href="/labs/{{ b.id }}">Open Branch →</a>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p>No Branches Found</p>
+      {% endif %}
+    </div>
   </div>
+
+  <!-- ===== QUICK ACTIONS ===== -->
+  <div class="card">
+    <h2>Quick Actions</h2>
+    <p class="desc">Create quiz and manage labs.</p>
+    <a class="btn-open" href="/create-quiz">+ Create Quiz</a>
+    <a class="btn-open" href="/branches" style="margin-left:10px">View Branches</a>
+  </div>
+
 </div>
 
 <script>
-let qCount = 0;
-function addQuestion(){
-  qCount++;
-  let div = document.createElement('div');
-  div.className='q-block';
-  div.id='q'+qCount;
-  div.innerHTML = `
-    <b>Question ${qCount}</b> <button style="background:#d93025;float:right" onclick="document.getElementById('q${qCount}').remove()">Delete</button>
-    <textarea class="qq" placeholder="Question likho..."></textarea>
-    <input class="qa" placeholder="Option A">
-    <input class="qb" placeholder="Option B">
-    <input class="qc" placeholder="Option C">
-    <input class="qd" placeholder="Option D">
-    <select class="qcorrect"><option value="a">Correct = A</option><option value="b">Correct = B</option><option value="c">Correct = C</option><option value="d">Correct = D</option></select>
-  `;
-  document.getElementById('questionsBox').appendChild(div);
-}
-addQuestion();
-
-async function saveQuiz(){
-  let title = document.getElementById('quizTitle').value;
-  if(!title) return alert('Quiz Title dalo!');
-  let questions=[];
-  document.querySelectorAll('.q-block').forEach(el=>{
-    questions.push({
-      question: el.querySelector('.qq').value,
-      a: el.querySelector('.qa').value,
-      b: el.querySelector('.qb').value,
-      c: el.querySelector('.qc').value,
-      d: el.querySelector('.qd').value,
-      correct: el.querySelector('.qcorrect').value
-    });
-  });
-  if(questions.length==0) return alert('Ek Question to dalo!');
-  let res = await fetch('/api/quiz/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title, questions})});
-  let data = await res.json();
-  alert(data.message);
-  if(data.success){ location.reload(); }
-}
-
-async function loadQuizzes(){
-  let res = await fetch('/api/quiz/list');
-  let data = await res.json();
-  let html='';
-  data.quizzes.forEach(q=>{
-    html+=`<div class="quiz-item"><b>${q.title}</b><span><button onclick="viewResults(${q.id},'${q.title}')">View Results</button></span></div>`;
-  });
-  document.getElementById('myQuizzes').innerHTML = html || 'Koi Quiz nahi banaya abhi';
-}
-async function viewResults(id,title){
-  let res = await fetch('/api/quiz/results/'+id);
-  let data = await res.json();
-  document.getElementById('resultCard').style.display='block';
-  document.getElementById('resultQuizTitle').innerText=title;
-  let html='';
-  data.results.forEach(r=>{ html+=`<p>${r.name} - <b>${r.score}/${r.total}</b> - ${r.date}</p>`; });
-  document.getElementById('resultList').innerHTML = html || 'Kisi ne attempt nahi kiya abhi';
-  window.scrollTo(0, document.getElementById('resultCard').offsetTop);
-}
-async function loadLive(){
-  let res = await fetch('/api/live_data?lab_id=1');
-  let data = await res.json();
-  if(data.success){
-    document.getElementById('liveTemp').innerText=data.temp;
-    document.getElementById('liveHum').innerText=data.hum;
-    document.getElementById('liveTime').innerText='Last Update: '+data.time;
+async function createAssign(){
+  let data = {
+    title: document.getElementById('a_title').value,
+    subject: document.getElementById('a_subject').value,
+    description: document.getElementById('a_desc').value,
+    time_limit: document.getElementById('a_time').value,
+    total_marks: document.getElementById('a_marks').value,
+    due_date: document.getElementById('a_due').value,
+    branch_id: document.getElementById('a_branch').value
+  };
+  if(!data.title){ document.getElementById('a_msg').innerText = 'Please enter Assignment Title'; document.getElementById('a_msg').style.color='red'; return; }
+  document.getElementById('a_msg').innerText = 'Publishing...';
+  let r = await fetch('/api/assignment/create-timed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  let j = await r.json();
+  document.getElementById('a_msg').innerText = j.message;
+  document.getElementById('a_msg').style.color = j.success ? 'green' : 'red';
+  if(j.success){
+    document.getElementById('a_title').value=''; document.getElementById('a_desc').value='';
+    loadAssignments();
   }
 }
-loadQuizzes(); loadLive(); setInterval(loadLive, 10000);
+async function loadAssignments(){
+  try{
+    let r = await fetch('/api/assignments/list'); let list = await r.json();
+    document.getElementById('total_assign').innerText = list.length;
+    if(document.getElementById('total_branches')) document.getElementById('total_branches').innerText = document.querySelectorAll('.branch-card').length;
+    let h = '';
+    list.forEach(a=>{
+      h += `<div class="assign-item"><div><b>${a.title}</b><br><small>${a.subject||''} | Marks: ${a.total_marks||100} | Time: ${a.time_limit||30} mins | Due: ${a.due_date||a.due||'No due date'}</small></div><span style="background:#e9e7ff;padding:6px 12px;border-radius:20px;font-size:12px">Published</span></div>`;
+    });
+    document.getElementById('assign_list').innerHTML = h || 'No Assignments Yet. Create your first assignment above.';
+  }catch(e){ document.getElementById('assign_list').innerHTML = 'Failed to load assignments'; }
+}
+loadAssignments();
 </script>
 </body>
 </html>
