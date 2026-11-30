@@ -1,54 +1,215 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Teacher Dashboard - SmartLabX</title>
-<style>*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Arial}body{background:#eef0ff}.topbar{background:linear-gradient(90deg,#6d5df6,#8a7cff);color:#fff;padding:14px 28px;display:flex;justify-content:space-between}.topbar a{color:#fff;text-decoration:none;margin-left:20px;font-size:14px}.main{max-width:1150px;margin:0 auto;padding:30px 20px}.card{background:#fff;border-radius:18px;padding:28px;box-shadow:0 4px 18px rgba(0,0,0,.06);margin-bottom:22px}label{font-size:13px;font-weight:600;display:block;margin:14px 0 6px}input,textarea,select{width:100%;padding:12px;border:1.5px solid #e5e5e5;border-radius:10px;font-size:14px;outline:none}.row{display:flex;gap:12px}.row>div{flex:1}.btn{width:100%;background:linear-gradient(90deg,#6d5df6,#8a7cff);color:#fff;border:none;padding:14px;border-radius:10px;font-weight:700;margin-top:18px;cursor:pointer}.btn-small{background:#6d5df6;color:#fff;padding:9px 18px;border:none;border-radius:8px;cursor:pointer}.qbox{border:1px solid #eee;padding:15px;border-radius:12px;margin:10px 0}.check-box{border:1px solid #eee;padding:15px;border-radius:12px;margin:10px 0}.check-box textarea{background:#f9f9ff;padding:10px;border-radius:8px;width:100%}</style></head>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Teacher Dashboard - SmartLabX</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Arial}
+body{background:#eef0ff}
+.topbar{background:linear-gradient(90deg,#6d5df6,#8a7cff);color:#fff;padding:14px 28px;display:flex;justify-content:space-between;align-items:center}
+.topbar a{color:#fff;text-decoration:none;margin-left:20px;font-size:14px}
+.main{max-width:1150px;margin:0 auto;padding:30px 20px}
+.card{background:#fff;border-radius:18px;padding:28px;box-shadow:0 4px 18px rgba(0,0,0,.06);margin-bottom:22px}
+label{font-size:13px;font-weight:600;display:block;margin:14px 0 6px}
+input,textarea,select{width:100%;padding:12px;border:1.5px solid #e5e5e5;border-radius:10px;font-size:14px;outline:none}
+input:focus,textarea:focus,select:focus{border-color:#6d5df6}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.row>div{flex:1;min-width:140px}
+.btn{width:100%;background:linear-gradient(90deg,#6d5df6,#8a7cff);color:#fff;border:none;padding:14px;border-radius:10px;font-weight:700;margin-top:18px;cursor:pointer;font-size:15px}
+.btn-small{background:#6d5df6;color:#fff;padding:9px 18px;border:none;border-radius:8px;cursor:pointer;font-weight:600}
+.qbox{border:1px solid #eee;padding:15px;border-radius:12px;margin:10px 0;background:#fdfdff}
+.check-box{border:1px solid #eee;padding:15px;border-radius:12px;margin:10px 0}
+.check-box textarea{background:#f9f9ff;padding:10px;border-radius:8px;width:100%}
+.badge{background:#eef0ff;color:#6d5df6;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700}
+.assignment-item{padding:14px;border:1px solid #eee;border-radius:12px;margin:8px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+</style>
+</head>
 <body>
-<div class="topbar"><b>SmartLabX</b><div><a href="/dashboard">Dashboard</a><a href="/branches">Branches</a><a href="/logout">Logout</a></div></div>
+<div class="topbar"><b>SmartLabX</b><div><a href="/dashboard">Dashboard</a><a href="/branches">Branches</a><a href="/assignments">Assignments</a><a href="/logout">Logout</a></div></div>
 <div class="main">
-<h1>Welcome, {{ user_name or 'Teacher' }}</h1><p style="color:#888;margin:8px 0 20px">Create assignment like a question paper. Students will type answers.</p>
+<h1>Welcome, {{ user_name or 'Teacher' }}</h1>
+<p style="color:#888;margin:8px 0 20px">Create assignment like a question paper. Students will type answers and you can check them online.</p>
 
 <!-- CREATE ASSIGNMENT -->
 <div class="card"><h2>Create Assignment</h2>
-<label>Assignment Title *</label><input id="t" placeholder="e.g. Web Page Assignment">
-<div class="row"><div><label>Subject</label><input id="s" placeholder="e.g. IWT"></div><div><label>Time Limit (Minutes)</label><input id="tl" type="number" value="30"></div><div><label>Due Date</label><input id="due" type="date"></div></div>
-<label>Instructions</label><textarea id="desc" rows="2" placeholder="Instructions for students..."></textarea>
+<label>Assignment Title *</label>
+<input id="t" placeholder="e.g. Web Page Assignment">
+
+<div class="row">
+<div><label>Subject</label><input id="s" placeholder="e.g. IWT"></div>
+<div><label>Branch *</label>
+<select id="branch_id">
+<option value="">Select Branch</option>
+{% for b in branches %}
+<option value="{{ b.id }}">{{ b.branch_name or b.name }}</option>
+{% endfor %}
+</select>
+</div>
+</div>
+
+<div class="row">
+<div><label>Time Limit (Minutes)</label><input id="tl" type="number" value="30" min="1"></div>
+<div><label>Due Date</label><input id="due" type="date"></div>
+</div>
+
+<label>Instructions for Students</label>
+<textarea id="desc" rows="3" placeholder="1. Read all questions carefully before answering.&#10;2. Type your answer in your own words. Do not copy from others.&#10;3. Submit your assignment before the timer ends.&#10;4. Do not refresh or close the page during the test."></textarea>
+
 <h3 style="margin-top:20px">Questions - Add One By One</h3>
 <div id="qlist"></div>
 <button class="btn-small" onclick="addQ()">+ Add Question</button>
-<button class="btn" onclick="publish()">Publish Assignment →</button><p id="msg" style="text-align:center;margin-top:10px"></p>
+<button class="btn" onclick="publish()">Publish Assignment →</button>
+<p id="msg" style="text-align:center;margin-top:10px;font-weight:600"></p>
 </div>
 
 <!-- CHECK SUBMISSIONS -->
-<div class="card"><h2>Check Submissions</h2><p style="color:#888;font-size:13px">Select assignment, then student. Give marks question-wise. Total will auto calculate.</p>
+<div class="card"><h2>Check Submissions</h2>
+<p style="color:#888;font-size:13px">Select assignment, then student. Give marks question-wise. Total will auto calculate.</p>
+<label>Select Assignment</label>
 <select id="check_aid" onchange="loadStudents()"><option value="">Select Assignment</option></select>
-<select id="check_sid" style="margin-top:10px"><option value="">Select Student</option></select>
-<button class="btn-small" style="margin-top:10px" onclick="loadCheck()">Load Answers</button>
+<label>Select Student</label>
+<select id="check_sid" style="margin-top:5px"><option value="">Select Student</option></select>
+<button class="btn-small" style="margin-top:12px" onclick="loadCheck()">Load Answers</button>
 <div id="check_area"></div>
+<p id="check_msg" style="color:#888;font-size:13px;margin-top:10px"></p>
 </div>
 
 <!-- MY ASSIGNMENTS -->
 <div class="card"><h2>My Assignments</h2><div id="alist">Loading...</div></div>
 
 <!-- MY BRANCHES -->
-<div class="card"><h2>My Branches</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px">{% for b in branches %}<div style="background:#f9f9ff;padding:20px;border-radius:14px;text-align:center"><b>{{ b.branch_name or b.name }}</b><br><a href="/labs/{{ b.id }}" style="color:#6d5df6">Open Branch →</a></div>{% endfor %}</div></div>
+<div class="card"><h2>My Branches</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px">
+{% for b in branches %}
+<div style="background:#f9f9ff;padding:20px;border-radius:14px;text-align:center">
+<b>{{ b.branch_name or b.name }}</b><br>
+<span style="color:#888;font-size:12px">{{ b.branch_code or b.code or '' }}</span><br>
+<a href="/labs/{{ b.id }}" style="color:#6d5df6;display:inline-block;margin-top:8px">Open Branch →</a>
 </div>
+{% else %}
+<p style="color:#888">No branches assigned yet.</p>
+{% endfor %}
+</div>
+</div>
+</div>
+
 <script>
-let qCount=0;
-function addQ(q='',m=10){ qCount++; let d=document.createElement('div'); d.className='qbox'; d.id='q'+qCount; d.innerHTML=`<label>Question ${qCount}</label><textarea id="qq${qCount}" rows="2" placeholder="Type question here...">${q}</textarea><label>Marks for this Question</label><input id="qm${qCount}" type="number" value="${m}"><button onclick="document.getElementById('q${qCount}').remove()" style="color:red;background:none;border:none;margin-top:8px;cursor:pointer">Remove Question</button>`; document.getElementById('qlist').appendChild(d); }
+let qCount = 0;
+
+function addQ(q='', m=10){
+  qCount++;
+  let d = document.createElement('div');
+  d.className = 'qbox';
+  d.id = 'q' + qCount;
+  d.innerHTML = `<label>Question ${qCount}</label>
+  <textarea id="qq${qCount}" rows="2" placeholder="Type question here...">${q}</textarea>
+  <label>Marks for this Question</label>
+  <input id="qm${qCount}" type="number" value="${m}" min="1">
+  <button onclick="document.getElementById('q${qCount}').remove()" style="color:red;background:none;border:none;margin-top:8px;cursor:pointer;font-weight:600">Remove Question</button>`;
+  document.getElementById('qlist').appendChild(d);
+}
 addQ();
+
 async function publish(){
-  let qs=[]; document.querySelectorAll('.qbox').forEach((el,i)=>{ let idx=el.id.replace('q',''); let txt=document.getElementById('qq'+idx).value; let mk=document.getElementById('qm'+idx).value; if(txt) qs.push({question:txt, marks:mk}); });
-  if(!document.getElementById('t').value || !qs.length){ document.getElementById('msg').innerText='Please enter Title and at least 1 Question'; return; }
-  let r=await fetch('/api/assignment/create-paper',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:document.getElementById('t').value, subject:document.getElementById('s').value, description:document.getElementById('desc').value, time_limit:document.getElementById('tl').value, due_date:document.getElementById('due').value, questions:qs})});
-  let j=await r.json(); document.getElementById('msg').innerText=j.message; if(j.success) location.reload();
+  let qs = [];
+  document.querySelectorAll('.qbox').forEach((el)=>{
+    let idx = el.id.replace('q','');
+    let txt = document.getElementById('qq'+idx).value.trim();
+    let mk = document.getElementById('qm'+idx).value || 10;
+    if(txt) qs.push({question: txt, marks: parseInt(mk)});
+  });
+  let title = document.getElementById('t').value.trim();
+  if(!title || !qs.length){
+    document.getElementById('msg').innerText = 'Please enter Title and at least 1 Question';
+    document.getElementById('msg').style.color = 'red';
+    return;
+  }
+  document.getElementById('msg').innerText = 'Publishing...';
+  document.getElementById('msg').style.color = '#6d5df6';
+
+  let r = await fetch('/api/assignment/create-paper',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      title: title,
+      subject: document.getElementById('s').value,
+      branch_id: document.getElementById('branch_id').value,
+      description: document.getElementById('desc').value,
+      time_limit: document.getElementById('tl').value,
+      due_date: document.getElementById('due').value,
+      questions: qs
+    })
+  });
+  let j = await r.json();
+  document.getElementById('msg').innerText = j.message;
+  document.getElementById('msg').style.color = j.success ? 'green' : 'red';
+  if(j.success) setTimeout(()=> location.reload(), 800);
 }
+
 async function loadAssign(){
-  let r=await fetch('/api/assignments/list'); let list=await r.json();
-  let sel=document.getElementById('check_aid'); let h='';
-  list.forEach(a=>{ sel.innerHTML+=`<option value="${a.id}">${a.title}</option>`; h+=`<div style="padding:12px;border:1px solid #eee;border-radius:10px;margin:8px 0"><b>${a.title}</b> - ${a.subject||''} | Time: ${a.time_limit||30} mins | Total: ${a.total_marks||''} | Due: ${a.due_date||a.due||''}</div>`; });
-  document.getElementById('alist').innerHTML=h||'No Assignments Yet. Create your first assignment above.';
+  let r = await fetch('/api/assignments/list');
+  let list = await r.json();
+  let sel = document.getElementById('check_aid');
+  sel.innerHTML = '<option value="">Select Assignment</option>';
+  let h = '';
+  list.forEach(a=>{
+    sel.innerHTML += `<option value="${a.id}">${a.title}</option>`;
+    h += `<div class="assignment-item"><div><b>${a.title}</b> - ${a.subject||''}<br><span style="color:#888;font-size:12px">Time: ${a.time_limit||30} mins | Total: ${a.total_marks||''} | Due: ${a.due_date||a.due||'No due date'}</span></div><span class="badge">Published</span></div>`;
+  });
+  document.getElementById('alist').innerHTML = h || 'No Assignments Yet. Create your first assignment above.';
 }
-async function loadStudents(){ let aid=document.getElementById('check_aid').value; if(!aid) return; let r=await fetch('/api/assignment/submissions/'+aid); let list=await r.json(); let sel=document.getElementById('check_sid'); sel.innerHTML='<option value="">Select Student</option>'; list.forEach(s=> sel.innerHTML+=`<option value="${s.student_id}">${s.student_name||s.email}</option>`); if(!list.length) alert('No submissions yet for this assignment'); }
-async function loadCheck(){ let aid=document.getElementById('check_aid').value, sid=document.getElementById('check_sid').value; if(!aid||!sid) return alert('Select assignment and student'); let r=await fetch(`/api/assignment/check/${aid}/${sid}`); let rows=await r.json(); let h=''; rows.forEach((row,i)=>{ h+=`<div class="check-box"><b>Q${i+1} (${row.marks} Marks):</b> ${row.question}<p style="margin:10px 0"><b>Student Answer:</b><br>${row.answer||'No answer'}</p><label>Marks Obtained (Out of ${row.marks})</label><input type="number" id="obt-${row.question_id}" value="${row.obtained??''}" max="${row.marks}" min="0" placeholder="Enter marks"></div>`; }); h+=`<p id="total_preview" style="font-weight:800;font-size:18px"></p><button class="btn" onclick="saveMarks(${aid},${sid})">Save Marks & Calculate Total</button>`; document.getElementById('check_area').innerHTML=h; }
-async function saveMarks(aid,sid){ let grades=[]; document.querySelectorAll('[id^="obt-"]').forEach(el=>{ grades.push({question_id:el.id.replace('obt-',''), obtained:el.value||0}); }); let r=await fetch('/api/assignment/grade',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({assignment_id:aid, student_id:sid, grades})}); let j=await r.json(); alert(j.message); }
+
+async function loadStudents(){
+  let aid = document.getElementById('check_aid').value;
+  if(!aid) return;
+  document.getElementById('check_msg').innerText = 'Loading students...';
+  let r = await fetch('/api/assignment/submissions/' + aid);
+  let list = await r.json();
+  let sel = document.getElementById('check_sid');
+  sel.innerHTML = '<option value="">Select Student</option>';
+  list.forEach(s=> sel.innerHTML += `<option value="${s.student_id}">${s.student_name || s.email || 'Student ' + s.student_id} ${s.total != null ? ' - Checked: ' + s.total : ' - Pending'}</option>`);
+  if(!list.length){
+    document.getElementById('check_msg').innerText = 'No student has submitted this assignment yet. Ask student to submit first.';
+  } else {
+    document.getElementById('check_msg').innerText = list.length + ' student(s) submitted.';
+  }
+}
+
+async function loadCheck(){
+  let aid = document.getElementById('check_aid').value;
+  let sid = document.getElementById('check_sid').value;
+  if(!aid || !sid) return alert('Please select assignment and student');
+  let r = await fetch(`/api/assignment/check/${aid}/${sid}`);
+  let rows = await r.json();
+  let h = '';
+  rows.forEach((row, i)=>{
+    h += `<div class="check-box"><b>Q${i+1} (${row.marks} Marks):</b> ${row.question}
+    <p style="margin:10px 0;background:#f9f9ff;padding:12px;border-radius:8px"><b>Student Answer:</b><br>${row.answer || 'No answer given'}</p>
+    <label>Marks Obtained (Out of ${row.marks})</label>
+    <input type="number" id="obt-${row.question_id}" value="${row.obtained ?? ''}" max="${row.marks}" min="0" placeholder="Enter marks"></div>`;
+  });
+  h += `<p id="total_preview" style="font-weight:800;font-size:18px;margin:10px 0"></p>
+  <button class="btn" onclick="saveMarks(${aid},${sid})">Save Marks & Calculate Total</button>`;
+  document.getElementById('check_area').innerHTML = h;
+}
+
+async function saveMarks(aid, sid){
+  let grades = [];
+  document.querySelectorAll('[id^="obt-"]').forEach(el=>{
+    grades.push({question_id: el.id.replace('obt-',''), obtained: el.value || 0});
+  });
+  let r = await fetch('/api/assignment/grade',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({assignment_id: aid, student_id: sid, grades})
+  });
+  let j = await r.json();
+  alert(j.message);
+  if(j.success) loadStudents();
+}
+
 loadAssign();
-</script></body></html>
+</script>
+</body>
+</html>
