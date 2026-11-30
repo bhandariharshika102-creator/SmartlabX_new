@@ -1046,59 +1046,35 @@ def api_assignment_submit_paper():
         conn.close()
 # ================= 6. TEACHER - Who submitted? =================
 @app.route('/api/assignment/submissions/<int:aid>')
-def api_assignment_submissions(aid):
-    if session.get('role') not in ['teacher', 'admin']:
-        return jsonify([]), 403
+def get_assignment_submissions(aid):
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
-    try:
-        # Check ALL 3 tables - old file system + new paper system
-        ids = set()
-        for tbl in ['assignment_answers', 'assignment_submissions2', 'assignment_submissions']:
-            try:
-                cur.execute(f"SELECT student_id FROM {tbl} WHERE assignment_id = %s", (aid,))
-                for r in cur.fetchall():
-                    ids.add(r['student_id'])
-            except Exception as e:
-                print(f"TABLE {tbl} SKIP: {e}")
-                conn.rollback()
-        print(f"SUBMITTED IDS FOR {aid} FROM ALL TABLES: {list(ids)}")
-        if not ids:
-            return jsonify([])
-
-        # Get names
-        cur.execute("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='users'")
-        cols = [r['COLUMN_NAME'] for r in cur.fetchall()]
-        name_col = None
-        for c in ['name', 'username', 'user_name', 'full_name', 'student_name']:
-            if c in cols:
-                name_col = c
-                break
-
-        ids = list(ids)
-        fmt = ','.join(['%s'] * len(ids))
-        if name_col:
-            cur.execute(f"SELECT id as student_id, {name_col} as student_name, email FROM users WHERE id IN ({fmt})", tuple(ids))
-        else:
-            cur.execute(f"SELECT id as student_id, email as student_name, email FROM users WHERE id IN ({fmt})", tuple(ids))
-        students = cur.fetchall()
-        for s in students:
-            if not s.get('student_name'):
-                s['student_name'] = s.get('email') or f"Student {s['student_id']}"
-            try:
-                cur.execute("SELECT total FROM assignment_submissions2 WHERE assignment_id=%s AND student_id=%s LIMIT 1", (aid, s['student_id']))
-                t = cur.fetchone()
-                s['total'] = t['total'] if t else None
-            except:
-                s['total'] = None
-        print(f"FINAL STUDENTS: {students}")
-        return jsonify(students)
-    except Exception as e:
-        print("SUBMISSIONS ERROR:", e)
-        import traceback; traceback.print_exc()
-        return jsonify([]), 500
-    finally:
-        conn.close()
+    # Teenon jagah se student nikalo - kahin bhi ho, mil jayega
+    cur.execute("""
+        SELECT DISTINCT student_id as id FROM (
+            SELECT student_id FROM assignment_submissions WHERE assignment_id = %s
+            UNION
+            SELECT student_id FROM assignment_submissions2 WHERE assignment_id = %s
+            UNION
+            SELECT student_id FROM assignment_answers WHERE assignment_id = %s
+        ) t
+    """, (aid, aid, aid))
+    rows = cur.fetchall()
+    # Naam ke liye users table se jodo
+    out = []
+    for r in rows:
+        sid = r['id']
+        name = f"Student {sid}"
+        try:
+            cur.execute("SELECT name, username, email FROM users WHERE id = %s", (sid,))
+            u = cur.fetchone()
+            if u:
+                name = u.get('name') or u.get('username') or u.get('email') or name
+        except:
+            conn.rollback()
+        out.append({"id": sid, "student_id": sid, "name": name, "student_name": name})
+    conn.close()
+    return jsonify(out)
 
 @app.route('/api/assignment/check/<int:aid>/<int:sid>')
 def api_assignment_check(aid, sid):
