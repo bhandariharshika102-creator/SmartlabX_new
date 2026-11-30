@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Explore Your Branches - SmartLabX</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif}
+body{background:#f1f3ff}
+.topbar{background:linear-gradient(90deg,#6a5acd,#8b7cf6);color:white;padding:15px 25px;display:flex;justify-content:space-between;align-items:center}
+.topbar a{color:white;text-decoration:none;margin-left:15px;font-size:14px}
+.container{max-width:1100px;margin:0 auto;padding:30px 20px;text-align:center}
+.container h2{font-size:28px;color:#222}
+.container p{color:#777;margin:8px 0 30px;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:20px}
+.card{background:white;border-radius:16px;padding:25px 15px;box-shadow:0 4px 15px rgba(0,0,0,0.06);transition:0.2s}
+.card:hover{transform:translateY(-5px)}
+.icon{width:55px;height:55px;background:#e8e6ff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 10px}
+.code{font-size:11px;background:#eee;color:#666;padding:3px 8px;border-radius:20px;display:inline-block}
+.card h3{font-size:15px;margin:10px 0 5px}
+.card span{font-size:12px;color:#888}
+.btn{display:inline-block;margin-top:15px;background:linear-gradient(90deg,#6a5acd,#8b7cf6);color:white;padding:8px 18px;border-radius:8px;text-decoration:none;font-size:13px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <b>SmartLabX</b>
+  <div><a href="/student/dashboard">Dashboard</a><a href="/logout">Logout</a></div>
+</div>
+<div class="container">
+  <h2>Explore Your Branches</h2>
+  <p>Select your department to explore its laboratories and manage laboratory equipment.</p>
+  <div class="grid" id="branchGrid"><p>Loading Branches...</p></div>
+</div>
+
+<script>
+async function loadBranches(){
+  try{
+    let res = await fetch('/api/branches');
+    let data = await res.json();
+    let list = data.branches || data.data || data;
+    let grid = document.getElementById('branchGrid');
+    if(!list || list.length==0){ grid.innerHTML='<p>No Branches Found</p>'; return; }
+    grid.innerHTML = list.map(b=>{
+      let id = b.id || b.branch_id;
+      let name = b.name || b.branch_name;
+      let code = b.code || (name ? name.substring(0,3).toUpperCase() : 'BR');
+      let desc = b.description || (name + ' laboratories');
+      return `<div class="card">
+        <div class="icon">🏫</div>
+        <div class="code">${code}</div>
+        <h3>${name}</h3>
+        <span>${desc}</span><br>
+        <a class="btn" href="/student/labs?branch_id=${id}&branch=${encodeURIComponent(name)}">Open Branch →</a>
+      </div>`;
+    }).join('');
+  }catch(e){ document.getElementById('branchGrid').innerHTML='Error Loading Branches'; }
+}
+loadBranches();
+</script>
+</body>
+</html>
