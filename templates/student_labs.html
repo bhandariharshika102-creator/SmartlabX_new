@@ -1,54 +1,55 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Laboratories - SmartLabX</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif}
-body{background:#f1f3ff}
-.topbar{background:linear-gradient(90deg,#6a5acd,#8b7cf6);color:white;padding:15px 25px;display:flex;justify-content:space-between}
-.topbar a{color:white;text-decoration:none;margin-left:15px;font-size:14px}
-.container{max-width:1100px;margin:0 auto;padding:30px 20px}
-.container h2{text-align:center}
-.container p{text-align:center;color:#777;font-size:14px;margin:8px 0 30px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px}
-.card{background:white;border-radius:14px;padding:20px;box-shadow:0 4px 15px rgba(0,0,0,0.06)}
-.card h3{font-size:15px;margin-bottom:6px}
-.card span{font-size:12px;color:#888}
-.btn{display:inline-block;margin-top:15px;background:#6a5acd;color:white;padding:7px 14px;border-radius:7px;text-decoration:none;font-size:12px}
-.back{color:#6a5acd;text-decoration:none;font-size:14px;font-weight:600}
+* { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI', Arial, sans-serif; }
+body { background:#eef0ff; }
+.topbar { background:linear-gradient(90deg, #6d5df6, #8a7cff); color:white; padding:14px 28px; display:flex; justify-content:space-between; align-items:center; }
+.topbar a { color:white; text-decoration:none; margin-left:22px; font-size:14px; }
+.main { max-width:1150px; margin:0 auto; padding:35px 20px; text-align:center; }
+.main h1 { font-size:28px; }
+.main p.sub { color:#7a7a7a; font-size:14px; margin:8px 0 35px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(205px, 1fr)); gap:20px; }
+.card { background:white; border-radius:18px; padding:28px 15px 22px; box-shadow:0 4px 18px rgba(0,0,0,0.06); }
+.icon-circle { width:58px; height:58px; background:#e9e7ff; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:29px; margin:0 auto 12px; }
+.card h3 { font-size:15.5px; margin:12px 0 6px; }
+.card span { font-size:12.5px; color:#999; }
+.btn-open { display:inline-block; margin-top:16px; background:linear-gradient(90deg, #6d5df6, #8a7cff); color:white; padding:9px 20px; border-radius:9px; text-decoration:none; font-size:13px; font-weight:600; }
+.back { display:block; text-align:left; color:#6d5df6; text-decoration:none; font-weight:600; font-size:14px; margin-bottom:20px; }
 </style>
 </head>
 <body>
 <div class="topbar"><b>SmartLabX</b><div><a href="/student/branches">Branches</a><a href="/logout">Logout</a></div></div>
-<div class="container">
+<div class="main">
   <a class="back" href="/student/branches">← Back to Branches</a>
-  <h2 id="title" style="margin-top:15px">Laboratories</h2>
-  <p>Select a laboratory to view its equipment.</p>
-  <div class="grid" id="labGrid"><p>Loading Labs...</p></div>
+  <h1 id="title">Laboratories</h1>
+  <p class="sub">Select a laboratory to view its equipment.</p>
+  <div class="grid" id="labGrid">Loading Labs...</div>
 </div>
 <script>
 const params = new URLSearchParams(location.search);
 const branch_id = params.get('branch_id');
 const branchName = params.get('branch') || 'Branch';
-document.getElementById('title').innerText = branchName + ' - Laboratories';
+document.getElementById('title').innerText = branchName + ' Laboratories';
 async function loadLabs(){
-  try{
-    let res = await fetch('/api/labs?branch_id=' + branch_id);
-    let data = await res.json();
-    let list = data.labs || data.data || data;
-    let grid = document.getElementById('labGrid');
-    if(!list || list.length==0){ grid.innerHTML='<p>No Labs Found in this Branch</p>'; return; }
-    grid.innerHTML = list.map(l=>{
-      let id = l.id || l.lab_id;
-      let name = l.name || l.lab_name;
-      return `<div class="card">
-        <h3>🧪 ${name}</h3>
-        <span>Branch: ${branchName}</span><br>
-        <a class="btn" href="/student/equipment?lab_id=${id}">View Equipment →</a>
-      </div>`;
-    }).join('');
-  }catch(e){ document.getElementById('labGrid').innerHTML='Error Loading Labs'; }
+  let res = await fetch('/api/labs?branch_id=' + branch_id);
+  let data = await res.json();
+  let list = data.labs || data.data || data;
+  let grid = document.getElementById('labGrid');
+  if(!list || list.length==0){ grid.innerHTML='<p>No Labs Found</p>'; return; }
+  grid.innerHTML = list.map(l=>{
+    let id = l.id || l.lab_id;
+    let name = l.name || l.lab_name;
+    return `<div class="card">
+      <div class="icon-circle">🧪</div>
+      <h3>${name}</h3>
+      <span>Branch: ${branchName}</span><br>
+      <a class="btn-open" href="/student/equipment?lab_id=${id}">View Equipment →</a>
+    </div>`;
+  }).join('');
 }
 loadLabs();
 </script>
