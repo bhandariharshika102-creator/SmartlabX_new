@@ -7,7 +7,7 @@ import random
 import urllib.request, json, threading
 
 from werkzeug.utils import secure_filename
-UPLOAD_FOLDER = 'static/uploads'
+UPLOAD_FOLDER = 'static/images/uploads'
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 
