@@ -1,163 +1,109 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Student Dashboard - SmartLabX</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-*{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif}
-body{background:#f5f7fb;display:flex;min-height:100vh}
-.sidebar{width:250px;background:linear-gradient(180deg,#2d2b6a,#1e1c4a);color:white;padding:18px 14px;position:fixed;height:100vh;overflow-y:auto}
-.sidebar .logo{font-size:20px;font-weight:800;margin-bottom:20px;display:flex;gap:8px;align-items:center}
-.sidebar .label{font-size:10px;color:#8b8bb5;letter-spacing:1px;margin:16px 0 6px 10px}
-.sidebar a{display:flex;align-items:center;gap:10px;padding:10px 12px;color:#a0a0c8;text-decoration:none;border-radius:8px;font-size:13px;margin-bottom:3px}
-.sidebar a.active,.sidebar a:hover{background:#4f46e5;color:white}
-.main{margin-left:250px;flex:1}
-.topbar{background:white;padding:12px 25px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 1px 4px rgba(0,0,0,.06)}
-.content{padding:22px 26px}
-.banner{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:white;padding:22px 24px;border-radius:12px;margin-bottom:18px}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
-.stat{background:white;padding:16px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.04);border:1px solid #eef2f7;display:flex;justify-content:space-between;align-items:center}
-.stat .num{font-size:20px;font-weight:800}
-.stat .lbl{font-size:11px;color:#64748b}
-.card{background:white;padding:20px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.04);border:1px solid #eef2f7;margin-bottom:18px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-.btn{padding:11px 16px;border:none;border-radius:8px;font-weight:600;cursor:pointer}
-.btn-primary{background:#4f46e5;color:white;width:100%}
-.badge{padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600}
-.badge-pending{background:#fef3c7;color:#d97706}
-.badge-submitted{background:#dbeafe;color:#2563eb}
-.badge-reviewed{background:#dcfce7;color:#16a34a}
-input,textarea,select{width:100%;padding:10px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:13px;margin-bottom:10px;outline:none}
-.upload-box{border:2px dashed #cbd5e1;border-radius:12px;padding:18px;text-align:center;cursor:pointer;background:#f8fafc}
-.view-btn{background:#4f46e5;color:white;padding:5px 10px;border-radius:6px;text-decoration:none;font-size:12px;font-weight:600;margin-left:6px}
+*{box-sizing:border-box;font-family:Arial}
+body{margin:0;background:#f0f2f5}
+.header{background:#188038;color:#fff;padding:15px 20px;display:flex;justify-content:space-between;align-items:center}
+.header h2{margin:0}
+.header a{color:#fff;text-decoration:none;background:#d93025;padding:8px 14px;border-radius:6px}
+.container{max-width:900px;margin:20px auto;padding:0 15px}
+.card{background:#fff;padding:20px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,0.1);margin-bottom:20px}
+button{background:#188038;color:#fff;border:none;padding:10px 18px;border-radius:6px;cursor:pointer}
+button.blue{background:#1a73e8}
+.quiz-item{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eee;padding:12px 0}
+.q-card{border:1px solid #ddd;padding:15px;border-radius:8px;margin-bottom:12px}
+.q-card label{display:block;padding:8px;background:#f9f9f9;margin:5px 0;border-radius:6px;cursor:pointer}
+.q-card input{margin-right:8px}
 </style>
 </head>
 <body>
-<div class="sidebar">
-  <div class="logo"><i class="fa-solid fa-flask"></i> SmartLabX</div>
-  <div class="label">MAIN MENU</div>
-  <a href="/student-dashboard" class="active"><i class="fa-solid fa-table-columns"></i> Dashboard</a>
-  <a href="/branches"><i class="fa-solid fa-code-branch"></i> Branches</a>
-  <a href="/labs"><i class="fa-solid fa-flask-vial"></i> Laboratories</a>
-  <a href="/assignments"><i class="fa-solid fa-book"></i> Assignments</a>
-  <a href="/maintenance"><i class="fa-solid fa-screwdriver-wrench"></i> Maintenance</a>
-  <a href="/codecollab"><i class="fa-solid fa-code"></i> CodeCollab</a>
-  <div class="label">ACCOUNT</div>
-  <a href="/logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+<div class="header">
+  <h2>🎓 Student Dashboard</h2>
+  <a href="/logout">Logout</a>
 </div>
-<div class="main">
-  <div class="topbar"><div><b>Student Dashboard</b> <span style="font-size:11px;color:#64748b">Learn, Submit & Track</span></div><div style="font-size:12px;background:#eef2ff;padding:6px 12px;border-radius:20px;color:#4f46e5">Welcome, {{ user_name }}</div></div>
-  <div class="content">
-    <div class="banner"><h3>Welcome Back, {{ user_name }} 👋</h3><p>View your assignments, submit work, check teacher feedback and report lab issues.</p></div>
-    <div class="stats">
-      <div class="stat"><div><div class="num" id="totalAssign">0</div><div class="lbl">TOTAL ASSIGNMENTS</div></div><div style="color:#4f46e5"><i class="fa-solid fa-book"></i></div></div>
-      <div class="stat"><div><div class="num" id="pendingAssign">0</div><div class="lbl">PENDING</div></div><div style="color:#d97706"><i class="fa-solid fa-clock"></i></div></div>
-      <div class="stat"><div><div class="num" id="submittedAssign">0</div><div class="lbl">SUBMITTED</div></div><div style="color:#2563eb"><i class="fa-solid fa-check"></i></div></div>
-      <div class="stat"><div><div class="num" id="reviewedAssign">0</div><div class="lbl">REVIEWED</div></div><div style="color:#16a34a"><i class="fa-solid fa-star"></i></div></div>
-    </div>
-    <div class="grid2">
-      <div class="card">
-        <h4><i class="fa-solid fa-book"></i> My Assignments <span style="font-size:11px;color:#16a34a">- Live</span></h4>
-        <div id="assignmentList" style="margin-top:12px">Loading assignments...</div>
-      </div>
-      <div class="card">
-        <h4><i class="fa-solid fa-screwdriver-wrench"></i> Report Maintenance Issue</h4>
-        <p style="font-size:12px;color:#64748b;margin:8px 0">If any equipment is not working, report here. Admin will take action.</p>
-        <input id="mEq" placeholder="Equipment Name e.g. Desktop Computer">
-        <input id="mLab" placeholder="Lab Name e.g. Computer Lab 1">
-        <select id="mPriority"><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select>
-        <textarea id="mDesc" rows="2" placeholder="Describe the problem..."></textarea>
-        <button class="btn btn-primary" onclick="createMaintenance()">Submit Maintenance Request</button>
-        <p id="mMsg" style="font-size:12px;font-weight:600;margin-top:8px"></p>
-        <hr style="margin:14px 0">
-        <h4 style="font-size:13px">My Maintenance Requests</h4>
-        <div id="myMaintenance" style="margin-top:8px;font-size:13px">Loading...</div>
-      </div>
-    </div>
-    <div class="card">
-      <h4><i class="fa-solid fa-comment"></i> Teacher Feedback</h4>
-      <div id="feedbackList" style="margin-top:10px;font-size:13px">No feedback yet. Submit an assignment to get feedback.</div>
-    </div>
+
+<div class="container">
+  <div class="card">
+    <h3>🌡️ Live Lab</h3>
+    <p>Temp: <b id="liveTemp">--</b> °C | Humidity: <b id="liveHum">--</b> %</p>
+    <p><small id="liveTime">Waiting...</small></p>
+  </div>
+
+  <div class="card">
+    <h3>📝 Available Quizzes</h3>
+    <div id="quizList">Loading...</div>
+  </div>
+
+  <div class="card" id="attemptCard" style="display:none">
+    <h3 id="attemptTitle">Quiz</h3>
+    <div id="questionsArea"></div>
+    <button class="blue" onclick="submitQuiz()">Submit Quiz & See Score</button>
+  </div>
+
+  <div class="card" id="scoreCard" style="display:none">
+    <h2 id="scoreText"></h2>
+    <button onclick="location.reload()">Back to Quizzes</button>
   </div>
 </div>
+
 <script>
-async function loadStudent(){
-  try{
-    let res = await fetch('/api/assignments/list');
-    let text = await res.text();
-    if(text.startsWith("<!")){ document.getElementById('assignmentList').innerHTML = "Session expired, please login again."; return; }
-    let data = JSON.parse(text);
-    let list = document.getElementById('assignmentList');
-    let fbBox = document.getElementById('feedbackList');
-    if(!data || data.length===0){ list.innerHTML = "No assignments yet."; return; }
-    document.getElementById('totalAssign').innerText = data.length;
-    document.getElementById('pendingAssign').innerText = data.filter(d=>d.status==='pending').length;
-    document.getElementById('submittedAssign').innerText = data.filter(d=>d.status==='submitted').length;
-    document.getElementById('reviewedAssign').innerText = data.filter(d=>d.my_feedback).length;
-    let html = '', fbHtml = '';
-    data.forEach(a=>{
-      let badge = a.status==='submitted' ? 'badge-submitted' : 'badge-pending';
-      if(a.my_feedback) badge = 'badge-reviewed';
-      // FIX: Student ko bhi View button diya, /uploads/ wala rasta
-      let fileHtml = '';
-      if(a.my_file){
-        fileHtml = `<div style="font-size:12px;margin:6px 0">Submitted File: <b>${a.my_file}</b><a href="/uploads/${a.my_file}" target="_blank" class="view-btn">👁️ View</a></div>`;
-      }
-      html += `<div style="border:1px solid #eef2f7;padding:12px;border-radius:10px;margin-bottom:10px">
-        <b>${a.title}</b> <span class="badge ${badge}">${a.my_feedback ? 'Reviewed' : a.status}</span>
-        <div style="font-size:12px;color:#64748b;margin:4px 0">${a.subject} | Due: ${a.due}</div>
-        <p style="font-size:13px">${a.description || ''}</p>
-        ${fileHtml}
-        <div class="upload-box" style="margin-top:8px" onclick="document.getElementById('file-${a.id}').click()">
-          <span style="font-size:12px">Click to Upload File</span><input type="file" id="file-${a.id}" hidden>
-        </div>
-        <button class="btn btn-primary" style="margin-top:8px" onclick="submitAssign(${a.id})">Submit Assignment</button>
-      </div>`;
-      if(a.my_feedback){
-        fbHtml += `<div style="background:#f0fdf4;padding:12px;border-radius:8px;border:1px solid #bbf7d0;margin-bottom:8px"><b>${a.title} - Marks: ${a.my_marks || '-'} / 10</b><br>${a.my_feedback}</div>`;
-      }
-    });
-    list.innerHTML = html;
-    if(fbHtml) fbBox.innerHTML = fbHtml;
-  }catch(e){ console.log("Load error", e); }
-  try{
-    let mRes = await fetch('/api/maintenance/list');
-    let mText = await mRes.text();
-    if(mText.startsWith("<!")) return;
-    let mData = JSON.parse(mText);
-    let mList = mData.data || mData || [];
-    if(mList.length===0) document.getElementById('myMaintenance').innerHTML = "No requests yet.";
-    else document.getElementById('myMaintenance').innerHTML = mList.slice(0,5).map(x=>`<div style="padding:8px;border-bottom:1px solid #eef2f7">${x.equipment || x.equipment_name} - <span class="badge">${x.status}</span></div>`).join('');
-  }catch(e){}
+let currentQuizId = 0;
+let currentQuestions = [];
+
+async function loadQuizzes(){
+  let res = await fetch('/api/quiz/list');
+  let data = await res.json();
+  let html='';
+  data.quizzes.forEach(q=>{
+    html+=`<div class="quiz-item"><b>${q.title}</b><button onclick="startQuiz(${q.id},'${q.title}')">Attempt Quiz</button></div>`;
+  });
+  document.getElementById('quizList').innerHTML = html || 'Abhi koi Quiz nahi hai. Teacher ke banane ka wait karo.';
 }
-async function submitAssign(id){
-  let file = document.getElementById('file-'+id).files[0];
-  if(!file){ alert("Please select a file first"); return; }
-  let fd = new FormData();
-  fd.append('assignment_id', id);
-  fd.append('file', file);
-  try{
-    let res = await fetch('/api/assignment/submit', {method:'POST', body: fd});
-    let text = await res.text();
-    if(text.startsWith("<!")){ alert("Server Error! Dobara Login karo."); return; }
-    let j = JSON.parse(text);
-    alert(j.message);
-    if(j.success) loadStudent();
-  }catch(e){ alert("Upload Failed: " + e.message); }
+async function startQuiz(id,title){
+  currentQuizId=id;
+  let res = await fetch('/api/quiz/'+id);
+  let data = await res.json();
+  currentQuestions=data.questions;
+  document.getElementById('attemptCard').style.display='block';
+  document.getElementById('attemptTitle').innerText=title;
+  let html='';
+  data.questions.forEach((q,i)=>{
+    html+=`<div class="q-card"><b>Q${i+1}. ${q.q}</b>
+    <label><input type="radio" name="q${q.id}" value="a"> A. ${q.a}</label>
+    <label><input type="radio" name="q${q.id}" value="b"> B. ${q.b}</label>
+    <label><input type="radio" name="q${q.id}" value="c"> C. ${q.c}</label>
+    <label><input type="radio" name="q${q.id}" value="d"> D. ${q.d}</label>
+    </div>`;
+  });
+  document.getElementById('questionsArea').innerHTML=html;
+  window.scrollTo(0, document.getElementById('attemptCard').offsetTop);
 }
-async function createMaintenance(){
-  let body = {equipment: document.getElementById('mEq').value, lab: document.getElementById('mLab').value, priority: document.getElementById('mPriority').value, problem: document.getElementById('mDesc').value, student: "{{ user_name }}", status: 'Pending'};
-  if(!body.equipment || !body.lab || !body.problem){ alert("Please fill all fields"); return; }
-  let res = await fetch('/api/maintenance', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
-  let j = await res.json().catch(()=>({message:"Request Sent!"}));
-  document.getElementById('mMsg').innerText = j.message || "Request Sent to Admin!";
-  document.getElementById('mMsg').style.color = '#16a34a';
-  loadStudent();
+async function submitQuiz(){
+  let answers={};
+  currentQuestions.forEach(q=>{
+    let sel=document.querySelector(`input[name="q${q.id}"]:checked`);
+    if(sel) answers[q.id]=sel.value;
+  });
+  let res=await fetch('/api/quiz/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({quiz_id:currentQuizId, answers})});
+  let data=await res.json();
+  document.getElementById('scoreCard').style.display='block';
+  document.getElementById('scoreText').innerText=`🎉 Tumhara Score: ${data.score}/${data.total}`;
+  document.getElementById('attemptCard').style.display='none';
+  window.scrollTo(0, document.getElementById('scoreCard').offsetTop);
 }
-setInterval(loadStudent, 5000);
-loadStudent();
+async function loadLive(){
+  let res=await fetch('/api/live_data?lab_id=1');
+  let data=await res.json();
+  if(data.success){
+    document.getElementById('liveTemp').innerText=data.temp;
+    document.getElementById('liveHum').innerText=data.hum;
+    document.getElementById('liveTime').innerText='Last Update: '+data.time;
+  }
+}
+loadQuizzes(); loadLive(); setInterval(loadLive,10000);
 </script>
 </body>
 </html>
