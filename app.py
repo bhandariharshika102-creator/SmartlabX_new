@@ -927,7 +927,7 @@ def api_assignment_submit():
         return jsonify({"success": False, "message": "Please select a File or Screenshot"}), 400
 
 
-  filename = str(int(time.time())) + "_" + secure_filename(file.filename)
+      filename = str(int(time.time())) + "_" + secure_filename(file.filename)
     # FIX: Folder pakka banao, phir save karo
     os.makedirs(UPLOAD_FOLDER, exist_ok=True)
     file.save(os.path.join(UPLOAD_FOLDER, filename))
