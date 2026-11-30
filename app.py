@@ -49,8 +49,9 @@ def is_teacher(): return str(session.get("user_role","")).lower() == "teacher"
 def is_student(): return str(session.get("user_role","")).lower() == "student"
 
 def ensure_tables():
-    conn = get_db_connection
-    if not conn: return
+    conn = get_db_connection()
+    if not conn:
+        return
     try:
         cur = conn.cursor()
         cur.execute("""CREATE TABLE IF NOT EXISTS teacher_lab_assignments (
@@ -67,48 +68,56 @@ def ensure_tables():
         cur.execute("""CREATE TABLE IF NOT EXISTS lab_registrations (
             id INT AUTO_INCREMENT PRIMARY KEY, user_id INT, lab_id INT, purpose TEXT,
             status VARCHAR(20) DEFAULT 'pending', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
-     # 1. Quiz ki list
-cur.execute("""
-CREATE TABLE IF NOT EXISTS quizzes (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    title VARCHAR(255),
-    teacher_id INT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-)
-""")
 
-# 2. Quiz ke Questions
-cur.execute("""
-CREATE TABLE IF NOT EXISTS quiz_questions (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    quiz_id INT,
-    question TEXT,
-    option_a VARCHAR(500),
-    option_b VARCHAR(500),
-    option_c VARCHAR(500),
-    option_d VARCHAR(500),
-    correct_option CHAR(1)
-)
-""")
+        # 1. Quiz List
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS quizzes (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                title VARCHAR(255),
+                teacher_id INT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
 
-# 3. Student ka Score
-cur.execute("""
-CREATE TABLE IF NOT EXISTS quiz_attempts (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    quiz_id INT,
-    student_id INT,
-    score INT,
-    total INT,
-    attempted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-)
-""")
-        try: cur.execute("ALTER TABLE equipment ADD COLUMN photo VARCHAR(255) NULL")
-        except: pass
+        # 2. Quiz Questions
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS quiz_questions (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                quiz_id INT,
+                question TEXT,
+                option_a VARCHAR(500),
+                option_b VARCHAR(500),
+                option_c VARCHAR(500),
+                option_d VARCHAR(500),
+                correct_option CHAR(1)
+            )
+        """)
+
+        # 3. Student Score
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS quiz_attempts (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                quiz_id INT,
+                student_id INT,
+                score INT,
+                total INT,
+                attempted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        try:
+            cur.execute("ALTER TABLE equipment ADD COLUMN photo VARCHAR(255) NULL")
+        except:
+            pass
         conn.commit()
-    except Exception as e: print("Table error:", e)
+    except Exception as e:
+        print("Table error:", e)
     finally:
-        try: conn.close()
-        except: pass
+        try:
+            conn.close()
+        except:
+            pass
+
 ensure_tables()
 
 # ============ 1. HOME / LOGIN / REGISTER / LOGOUT / FORGOT ============
