@@ -915,32 +915,30 @@ def debug_assignments():
 
 @app.route('/api/assignment/submit', methods=['POST'])
 def api_assignment_submit():
-    if not login_required(): return jsonify({"success": False, "message": "Login required"}), 401
+    if not login_required():
+        return jsonify({"success": False, "message": "Login required"}), 401
     if session.get('role') != 'student':
         return jsonify({"success": False, "message": "Only student can submit"}), 403
-
     assignment_id = request.form.get('assignment_id')
     file = request.files.get('file')
     if not assignment_id:
         return jsonify({"success": False, "message": "Assignment ID missing"})
     if not file or file.filename == '':
         return jsonify({"success": False, "message": "Please select a File or Screenshot"}), 400
-
-
-      filename = str(int(time.time())) + "_" + secure_filename(file.filename)
-    # FIX: Folder pakka banao, phir save karo
+    filename = str(int(time.time())) + "_" + secure_filename(file.filename)
     os.makedirs(UPLOAD_FOLDER, exist_ok=True)
     file.save(os.path.join(UPLOAD_FOLDER, filename))
-
-    conn = get_db_connection(); cur = conn.cursor()
+    conn = get_db_connection()
+    cur = conn.cursor()
     cur.execute("SELECT id FROM assignment_submissions WHERE assignment_id=%s AND student_id=%s", (assignment_id, session.get('user_id')))
     old = cur.fetchone()
     if old:
         cur.execute("UPDATE assignment_submissions SET file_name=%s, status='submitted', feedback='', marks=NULL WHERE id=%s", (filename, old[0]))
     else:
-        cur.execute("INSERT INTO assignment_submissions (assignment_id, student_id, file_name, status) VALUES (%s,%s,%s,'submitted')",
-                    (assignment_id, session.get('user_id'), filename))
-    conn.commit(); conn.close(); return jsonify({"success": True, "message": "Assignment Submitted Successfully!"})
+        cur.execute("INSERT INTO assignment_submissions (assignment_id, student_id, file_name, status) VALUES (%s,%s,%s,'submitted')", (assignment_id, session.get('user_id'), filename))
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "message": "Assignment Submitted Successfully!"})
 
 # ================= 5. YE PAGE ROUTE BHI ADD KARO - Nahi to 404 aayega =================
 
