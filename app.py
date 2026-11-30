@@ -67,14 +67,41 @@ def ensure_tables():
         cur.execute("""CREATE TABLE IF NOT EXISTS lab_registrations (
             id INT AUTO_INCREMENT PRIMARY KEY, user_id INT, lab_id INT, purpose TEXT,
             status VARCHAR(20) DEFAULT 'pending', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
-        cur.execute("""CREATE TABLE IF NOT EXISTS assignments (
-            id INT AUTO_INCREMENT PRIMARY KEY, title VARCHAR(255) NOT NULL, subject VARCHAR(100),
-            description TEXT, due_date DATE, branch_id VARCHAR(50), lab_id INT,
-            created_by INT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
-        cur.execute("""CREATE TABLE IF NOT EXISTS assignment_submissions (
-            id INT AUTO_INCREMENT PRIMARY KEY, assignment_id INT, student_id INT,
-            file_name VARCHAR(255), file_path VARCHAR(255), status VARCHAR(20) DEFAULT 'submitted',
-            submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+     # 1. Quiz ki list
+cur.execute("""
+CREATE TABLE IF NOT EXISTS quizzes (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(255),
+    teacher_id INT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+)
+""")
+
+# 2. Quiz ke Questions
+cur.execute("""
+CREATE TABLE IF NOT EXISTS quiz_questions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    quiz_id INT,
+    question TEXT,
+    option_a VARCHAR(500),
+    option_b VARCHAR(500),
+    option_c VARCHAR(500),
+    option_d VARCHAR(500),
+    correct_option CHAR(1)
+)
+""")
+
+# 3. Student ka Score
+cur.execute("""
+CREATE TABLE IF NOT EXISTS quiz_attempts (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    quiz_id INT,
+    student_id INT,
+    score INT,
+    total INT,
+    attempted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+)
+""")
         try: cur.execute("ALTER TABLE equipment ADD COLUMN photo VARCHAR(255) NULL")
         except: pass
         conn.commit()
@@ -1039,7 +1066,76 @@ def api_assignments_submissions():
         return jsonify({'success': False, 'data': []})
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
-    try:
+# TEACHER: Quiz Banayega
+@app.route('/api/quiz/create', methods=['POST'])
+def api_quiz_create():
+    if session.get('role') != 'teacher':
+        return jsonify({"success": False, "message": "Only Teacher"}), 403
+    title = request.json.get('title')
+    questions = request.json.get('questions') # List of questions
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("INSERT INTO quizzes (title, teacher_id) VALUES (%s,%s)", (title, session.get('user_id')))
+    quiz_id = cur.lastrowid
+    for q in questions:
+        cur.execute("INSERT INTO quiz_questions (quiz_id, question, option_a, option_b, option_c, option_d, correct_option) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                    (quiz_id, q['question'], q['a'], q['b'], q['c'], q['d'], q['correct']))
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "message": "Quiz Created!"})
+
+# SABKO: Quiz List Dikhayega
+@app.route('/api/quiz/list')
+def api_quiz_list():
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT id, title, created_at FROM quizzes ORDER BY id DESC")
+    rows = cur.fetchall()
+    conn.close()
+    return jsonify({"success": True, "quizzes": [{"id": r[0], "title": r[1], "date": str(r[2])} for r in rows]})
+
+# STUDENT: Quiz ke Questions Lega - Bina Sahi Jawab ke
+@app.route('/api/quiz/<int:quiz_id>')
+def api_quiz_get(quiz_id):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT id, question, option_a, option_b, option_c, option_d FROM quiz_questions WHERE quiz_id=%s", (quiz_id,))
+    rows = cur.fetchall()
+    conn.close()
+    qs = [{"id": r[0], "q": r[1], "a": r[2], "b": r[3], "c": r[4], "d": r[5]} for r in rows]
+    return jsonify({"success": True, "questions": qs})
+
+# STUDENT: Quiz Submit Karega - Score Turant Milega
+@app.route('/api/quiz/submit', methods=['POST'])
+def api_quiz_submit():
+    if session.get('role') != 'student':
+        return jsonify({"success": False, "message": "Only Student"}), 403
+    data = request.json
+    quiz_id = data.get('quiz_id')
+    answers = data.get('answers') # {question_id: 'a'/'b'/'c'/'d'}
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT id, correct_option FROM quiz_questions WHERE quiz_id=%s", (quiz_id,))
+    rows = cur.fetchall()
+    score = 0
+    total = len(rows)
+    for qid, correct in rows:
+        if answers.get(str(qid)) == correct:
+            score += 1
+    cur.execute("INSERT INTO quiz_attempts (quiz_id, student_id, score, total) VALUES (%s,%s,%s,%s)", (quiz_id, session.get('user_id'), score, total))
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "score": score, "total": total, "message": f"Tumhara Score: {score}/{total}"})
+
+# TEACHER: Kis Student ne Kitna Score Kiya
+@app.route('/api/quiz/results/<int:quiz_id>')
+def api_quiz_results(quiz_id):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT u.name, qa.score, qa.total, qa.attempted_at FROM quiz_attempts qa JOIN users u ON qa.student_id=u.id WHERE qa.quiz_id=%s ORDER BY qa.score DESC", (quiz_id,))
+    rows = cur.fetchall()
+    conn.close()
+    return jsonify({"success": True, "results": [{"name": r[0], "score": r[1], "total": r[2], "date": str(r[3])} for r in rows]})    try:
         cur.execute("""
             SELECT s.id, s.student_id, u.name as student_name, s.file_name, s.status, s.marks, s.feedback,
                    a.title as assignment_title, a.id as assignment_id
@@ -1055,22 +1151,6 @@ def api_assignments_submissions():
     conn.close()
     return jsonify({'success': True, 'data': data})
 
-# ===== FIX 3: Teacher Feedback bhejne wala route - YE BHI MISSING THA =====
-@app.route('/api/assignments/feedback', methods=['POST'])
-def api_assignments_feedback():
-    if 'user_id' not in session:
-        return jsonify({"success": False, "message": "Login required"}), 401
-    data = request.get_json() or {}
-    sub_id = data.get('submission_id')
-    feedback = data.get('feedback', '')
-    marks = data.get('marks', '')
-    if not sub_id:
-        return jsonify({"success": False, "message": "Submission ID missing"}), 400
-    conn = get_db_connection()
-    cur = conn.cursor()
-    cur.execute("UPDATE assignment_submissions SET feedback=%s, marks=%s, status='reviewed' WHERE id=%s", (feedback, marks, sub_id))
-    conn.commit()
-    conn.close()
-    return jsonify({"success": True, "message": "Feedback Sent Successfully!"})
+
 if __name__ == '__main__':
     app.run(debug=True)
