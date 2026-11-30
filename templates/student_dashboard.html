@@ -31,7 +31,7 @@ body{background:#f5f7fb;display:flex;min-height:100vh}
 .badge-reviewed{background:#dcfce7;color:#16a34a}
 input,textarea,select{width:100%;padding:10px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:13px;margin-bottom:10px;outline:none}
 .upload-box{border:2px dashed #cbd5e1;border-radius:12px;padding:18px;text-align:center;cursor:pointer;background:#f8fafc}
-table{width:100%;border-collapse:collapse;font-size:13px}
+.view-btn{background:#4f46e5;color:white;padding:5px 10px;border-radius:6px;text-decoration:none;font-size:12px;font-weight:600;margin-left:6px}
 </style>
 </head>
 <body>
@@ -82,7 +82,6 @@ table{width:100%;border-collapse:collapse;font-size:13px}
     </div>
   </div>
 </div>
-
 <script>
 async function loadStudent(){
   try{
@@ -101,11 +100,16 @@ async function loadStudent(){
     data.forEach(a=>{
       let badge = a.status==='submitted' ? 'badge-submitted' : 'badge-pending';
       if(a.my_feedback) badge = 'badge-reviewed';
+      // FIX: Student ko bhi View button diya, /uploads/ wala rasta
+      let fileHtml = '';
+      if(a.my_file){
+        fileHtml = `<div style="font-size:12px;margin:6px 0">Submitted File: <b>${a.my_file}</b><a href="/uploads/${a.my_file}" target="_blank" class="view-btn">👁️ View</a></div>`;
+      }
       html += `<div style="border:1px solid #eef2f7;padding:12px;border-radius:10px;margin-bottom:10px">
         <b>${a.title}</b> <span class="badge ${badge}">${a.my_feedback ? 'Reviewed' : a.status}</span>
         <div style="font-size:12px;color:#64748b;margin:4px 0">${a.subject} | Due: ${a.due}</div>
         <p style="font-size:13px">${a.description || ''}</p>
-        ${a.my_file ? `<div style="font-size:12px">Submitted File: <b>${a.my_file}</b></div>` : ''}
+        ${fileHtml}
         <div class="upload-box" style="margin-top:8px" onclick="document.getElementById('file-${a.id}').click()">
           <span style="font-size:12px">Click to Upload File</span><input type="file" id="file-${a.id}" hidden>
         </div>
@@ -118,7 +122,6 @@ async function loadStudent(){
     list.innerHTML = html;
     if(fbHtml) fbBox.innerHTML = fbHtml;
   }catch(e){ console.log("Load error", e); }
-
   try{
     let mRes = await fetch('/api/maintenance/list');
     let mText = await mRes.text();
@@ -129,8 +132,6 @@ async function loadStudent(){
     else document.getElementById('myMaintenance').innerHTML = mList.slice(0,5).map(x=>`<div style="padding:8px;border-bottom:1px solid #eef2f7">${x.equipment || x.equipment_name} - <span class="badge">${x.status}</span></div>`).join('');
   }catch(e){}
 }
-
-// ===== FIXED SUBMIT - Ab ye wala error nahi aayega =====
 async function submitAssign(id){
   let file = document.getElementById('file-'+id).files[0];
   if(!file){ alert("Please select a file first"); return; }
@@ -140,19 +141,12 @@ async function submitAssign(id){
   try{
     let res = await fetch('/api/assignment/submit', {method:'POST', body: fd});
     let text = await res.text();
-    console.log("Server reply:", text);
-    if(text.startsWith("<!")){
-      alert("Server Error! app.py me UPLOAD_FOLDER check karo. Ya dobara Login karo.");
-      return;
-    }
+    if(text.startsWith("<!")){ alert("Server Error! Dobara Login karo."); return; }
     let j = JSON.parse(text);
     alert(j.message);
     if(j.success) loadStudent();
-  }catch(e){
-    alert("Upload Failed: " + e.message);
-  }
+  }catch(e){ alert("Upload Failed: " + e.message); }
 }
-
 async function createMaintenance(){
   let body = {equipment: document.getElementById('mEq').value, lab: document.getElementById('mLab').value, priority: document.getElementById('mPriority').value, problem: document.getElementById('mDesc').value, student: "{{ user_name }}", status: 'Pending'};
   if(!body.equipment || !body.lab || !body.problem){ alert("Please fill all fields"); return; }
