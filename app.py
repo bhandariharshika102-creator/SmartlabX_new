@@ -270,10 +270,12 @@ def branches_page():
     if not login_required(): return redirect(url_for("login_page"))
     conn = get_db_connection(); cur = conn.cursor(dictionary=True)
     try:
-        cur.execute("SELECT b.id, b.branch_name as name, b.branch_code as code, b.branch_name as description, (SELECT COUNT(*) FROM labs l WHERE l.branch_id=b.id) as lab_count FROM branches b ORDER BY b.id")
+     
+        cur.execute("SELECT b.id, b.branch_name as name, b.branch_name as branch_name, b.branch_code as code, b.branch_code as branch_code, b.branch_name as description, (SELECT COUNT(*) FROM labs l WHERE l.branch_id=b.id) as lab_count FROM branches b ORDER BY b.id")
         branches = cur.fetchall()
-    except: branches = []
-    conn.close()
+    except Exception as e:
+        print("BRANCH ERROR:", e)
+        branches = []
 
     # 1. ADMIN - Sab dikhegi
     if is_admin():
@@ -1234,11 +1236,31 @@ def labs(branch_id=None):
     user_branch_id = str(user_branch) if user_branch else ""
 
     # STUDENT / TEACHER apni branch se bahar nahi ja sakta
-    if role in ['student', 'teacher']:
+    if role == 'student':
         if not branch_id:
             branch_id = user_branch_id
         if str(branch_id) != user_branch_id:
             return f"<h3>Access Denied</h3><a href='/labs/{user_branch}'>Go to My Branch</a>", 403
+
+    if role == 'teacher':
+        if not branch_id:
+            branch_id = user_branch_id
+        # Teacher ki assign ki hui saari branch check karo
+        allowed = [user_branch_id]
+        try:
+            conn2 = get_db_connection(); cur2 = conn2.cursor(dictionary=True)
+            cur2.execute("SELECT branch_id FROM teacher_branch_assignments WHERE teacher_id=%s", (session.get('user_id'),))
+            for r in cur2.fetchall():
+                allowed.append(str(r['branch_id']))
+            conn2.close()
+        except:
+            pass
+        if str(branch_id) not in allowed:
+            # Agar teacher ko koi assign hi nahi hai, to usko apni branch dikhao, deny mat karo
+            if len(allowed) <= 1 and not user_branch_id:
+                pass
+            else:
+                return f"<h3>Access Denied - Ye branch aapko assign nahi hai</h3><a href='/branches'>Back to Branches</a>", 403
 
     labs_list = []
     branch_name = f"Branch {branch_id}"
