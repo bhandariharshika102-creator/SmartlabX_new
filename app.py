@@ -270,8 +270,8 @@ def branches_page():
     if not login_required(): return redirect(url_for("login_page"))
     conn = get_db_connection(); cur = conn.cursor(dictionary=True)
     try:
-cur.execute("SELECT b.id, b.branch_name as name, b.branch_code as code, b.branch_name as description, (SELECT COUNT(*) FROM labs l WHERE l.branch_id=b.id) as lab_count FROM branches b ORDER BY b.id")
-        branches = cur.fetchall()
+    cur.execute("SELECT b.id, b.branch_name as name, b.branch_code as code, b.branch_name as description, (SELECT COUNT(*) FROM labs l WHERE l.branch_id=b.id) as lab_count FROM branches b ORDER BY b.id")
+    branches = cur.fetchall()
     except: branches = []
     conn.close()
 
