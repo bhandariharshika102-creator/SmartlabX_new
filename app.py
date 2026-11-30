@@ -1040,14 +1040,40 @@ def api_assignment_submissions(aid):
         return jsonify([]), 403
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
-    cur.execute("""SELECT DISTINCT u.id as student_id, u.name as student_name, u.email,
-        (SELECT total FROM assignment_submissions2 s WHERE s.assignment_id=%s AND s.student_id=u.id LIMIT 1) as total
-        FROM assignment_answers a JOIN users u ON u.id = a.student_id
-        WHERE a.assignment_id = %s""", (aid, aid))
-    students = cur.fetchall()
-    conn.close()
-    return jsonify(students)
+    try:
+        # Step 1 - Find who submitted (from both tables)
+        cur.execute("""
+            SELECT student_id FROM assignment_answers WHERE assignment_id = %s
+            UNION
+            SELECT student_id FROM assignment_submissions2 WHERE assignment_id = %s
+        """, (aid, aid))
+        ids = [r['student_id'] for r in cur.fetchall()]
+        print(f"SUBMITTED IDS FOR ASSIGNMENT {aid}: {ids}")
 
+        if not ids:
+            conn.close()
+            return jsonify([])
+
+        # Step 2 - Get their names - Try all possible name columns
+        # users table me kabhi name, kabhi username, kabhi user_name hota hai
+        format_strings = ','.join(['%s'] * len(ids))
+        cur.execute(f"""
+            SELECT id as student_id,
+            COALESCE(name, username, user_name, full_name, email, CONCAT('Student ', id)) as student_name,
+            email,
+            (SELECT total FROM assignment_submissions2 s WHERE s.assignment_id = %s AND s.student_id = users.id LIMIT 1) as total
+            FROM users WHERE id IN ({format_strings})
+        """, tuple([aid] + ids))
+        students = cur.fetchall()
+        print(f"STUDENTS FOUND: {students}")
+
+    except Exception as e:
+        print("SUBMISSIONS ERROR:", e)
+        import traceback; traceback.print_exc()
+        students = []
+    finally:
+        conn.close()
+    return jsonify(students)
 # ================= 7. TEACHER - Check one student's answers =================
 @app.route('/api/assignment/check/<int:aid>/<int:sid>')
 def api_assignment_check(aid, sid):
