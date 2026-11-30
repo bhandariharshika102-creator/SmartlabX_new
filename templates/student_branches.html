@@ -1,59 +1,90 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Explore Your Branches - SmartLabX</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif}
-body{background:#f1f3ff}
-.topbar{background:linear-gradient(90deg,#6a5acd,#8b7cf6);color:white;padding:15px 25px;display:flex;justify-content:space-between;align-items:center}
-.topbar a{color:white;text-decoration:none;margin-left:15px;font-size:14px}
-.container{max-width:1100px;margin:0 auto;padding:30px 20px;text-align:center}
-.container h2{font-size:28px;color:#222}
-.container p{color:#777;margin:8px 0 30px;font-size:14px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:20px}
-.card{background:white;border-radius:16px;padding:25px 15px;box-shadow:0 4px 15px rgba(0,0,0,0.06);transition:0.2s}
-.card:hover{transform:translateY(-5px)}
-.icon{width:55px;height:55px;background:#e8e6ff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 10px}
-.code{font-size:11px;background:#eee;color:#666;padding:3px 8px;border-radius:20px;display:inline-block}
-.card h3{font-size:15px;margin:10px 0 5px}
-.card span{font-size:12px;color:#888}
-.btn{display:inline-block;margin-top:15px;background:linear-gradient(90deg,#6a5acd,#8b7cf6);color:white;padding:8px 18px;border-radius:8px;text-decoration:none;font-size:13px;font-weight:600}
+* { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI', Arial, sans-serif; }
+body { background:#eef0ff; }
+.topbar {
+  background: linear-gradient(90deg, #6d5df6, #8a7cff);
+  color:white; padding:14px 28px;
+  display:flex; justify-content:space-between; align-items:center;
+}
+.topbar b { font-size:19px; }
+.topbar a { color:white; text-decoration:none; margin-left:22px; font-size:14px; }
+.main { max-width:1150px; margin:0 auto; padding:35px 20px; text-align:center; }
+.main h1 { font-size:30px; color:#1a1a1a; }
+.main p.sub { color:#7a7a7a; font-size:14px; margin:8px 0 35px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(205px, 1fr)); gap:20px; text-align:center; }
+.card {
+  background:white; border-radius:18px; padding:28px 15px 22px;
+  box-shadow:0 4px 18px rgba(0,0,0,0.06);
+}
+.card:hover { transform:translateY(-4px); transition:0.2s; }
+.icon-circle {
+  width:58px; height:58px; background:#e9e7ff; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:29px; margin:0 auto 12px;
+}
+.code-badge {
+  background:#f0f0f0; color:#666; font-size:11px; font-weight:600;
+  padding:4px 10px; border-radius:20px; display:inline-block;
+}
+.card h3 { font-size:15.5px; margin:12px 0 6px; color:#222; line-height:1.3; }
+.card span.desc { font-size:12.5px; color:#999; line-height:1.4; display:block; min-height:32px; }
+.btn-open {
+  display:inline-block; margin-top:16px;
+  background:linear-gradient(90deg, #6d5df6, #8a7cff);
+  color:white; padding:9px 20px; border-radius:9px;
+  text-decoration:none; font-size:13px; font-weight:600;
+}
 </style>
 </head>
 <body>
+
 <div class="topbar">
   <b>SmartLabX</b>
-  <div><a href="/student/dashboard">Dashboard</a><a href="/logout">Logout</a></div>
+  <div>
+    <a href="/student/dashboard">Dashboard</a>
+    <a href="/student/branches">Branches</a>
+    <a href="/logout">Logout</a>
+  </div>
 </div>
-<div class="container">
-  <h2>Explore Your Branches</h2>
-  <p>Select your department to explore its laboratories and manage laboratory equipment.</p>
-  <div class="grid" id="branchGrid"><p>Loading Branches...</p></div>
+
+<div class="main">
+  <h1>Explore Your Branches</h1>
+  <p class="sub">Select your department to explore its laboratories and manage laboratory equipment.</p>
+  <div class="grid" id="branchGrid">Loading Branches...</div>
 </div>
 
 <script>
 async function loadBranches(){
-  try{
-    let res = await fetch('/api/branches');
-    let data = await res.json();
-    let list = data.branches || data.data || data;
-    let grid = document.getElementById('branchGrid');
-    if(!list || list.length==0){ grid.innerHTML='<p>No Branches Found</p>'; return; }
-    grid.innerHTML = list.map(b=>{
-      let id = b.id || b.branch_id;
-      let name = b.name || b.branch_name;
-      let code = b.code || (name ? name.substring(0,3).toUpperCase() : 'BR');
-      let desc = b.description || (name + ' laboratories');
-      return `<div class="card">
-        <div class="icon">🏫</div>
-        <div class="code">${code}</div>
-        <h3>${name}</h3>
-        <span>${desc}</span><br>
-        <a class="btn" href="/student/labs?branch_id=${id}&branch=${encodeURIComponent(name)}">Open Branch →</a>
-      </div>`;
-    }).join('');
-  }catch(e){ document.getElementById('branchGrid').innerHTML='Error Loading Branches'; }
+  let res = await fetch('/api/branches');
+  let data = await res.json();
+  let list = data.branches || data.data || data;
+  let grid = document.getElementById('branchGrid');
+  if(!list || list.length==0){ grid.innerHTML='<p>No Branches Found</p>'; return; }
+  grid.innerHTML = list.map(b=>{
+    let id = b.id || b.branch_id;
+    let name = b.name || b.branch_name;
+    let code = b.code || name.substring(0,3).toUpperCase();
+    let desc = b.description || (name + ' laboratories');
+    let icon = '🏫';
+    if(name.toLowerCase().includes('information') || name.toLowerCase().includes('computer')) icon='💻';
+    if(name.toLowerCase().includes('electronic')) icon='🔌';
+    if(name.toLowerCase().includes('electrical')) icon='⚡';
+    if(name.toLowerCase().includes('mechanical')) icon='⚙️';
+    if(name.toLowerCase().includes('civil')) icon='🏗️';
+    return `<div class="card">
+      <div class="icon-circle">${icon}</div>
+      <span class="code-badge">${code}</span>
+      <h3>${name}</h3>
+      <span class="desc">${desc}</span>
+      <a class="btn-open" href="/student/labs?branch_id=${id}&branch=${encodeURIComponent(name)}">Open Branch →</a>
+    </div>`;
+  }).join('');
 }
 loadBranches();
 </script>
