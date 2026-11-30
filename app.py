@@ -1075,66 +1075,115 @@ def api_assignments_submissions():
         return jsonify({'success': False, 'data': []})
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
-# TEACHER: Quiz Banayega
+# ================= QUIZ API - START =================
+
+# TEACHER: Create Quiz
 @app.route('/api/quiz/create', methods=['POST'])
 def api_quiz_create():
     if session.get('role') != 'teacher':
-        return jsonify({"success": False, "message": "Only Teacher"}), 403
-    title = request.json.get('title')
-    questions = request.json.get('questions') # List of questions
+        return jsonify({"success": False, "message": "Only Teacher Can Create Quiz"}), 403
+    data = request.get_json()
+    title = data.get('title')
+    questions = data.get('questions', [])
+    if not title or not questions:
+        return jsonify({"success": False, "message": "Title and Questions Required"}), 400
     conn = get_db_connection()
-    cur = conn.cursor()
-    cur.execute("INSERT INTO quizzes (title, teacher_id) VALUES (%s,%s)", (title, session.get('user_id')))
-    quiz_id = cur.lastrowid
-    for q in questions:
-        cur.execute("INSERT INTO quiz_questions (quiz_id, question, option_a, option_b, option_c, option_d, correct_option) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-                    (quiz_id, q['question'], q['a'], q['b'], q['c'], q['d'], q['correct']))
-    conn.commit()
-    conn.close()
-    return jsonify({"success": True, "message": "Quiz Created!"})
+    if not conn:
+        return jsonify({"success": False, "message": "DB Connection Failed"}), 500
+    try:
+        cur = conn.cursor()
+        cur.execute("INSERT INTO quizzes (title, teacher_id) VALUES (%s, %s)", (title, session.get('user_id')))
+        quiz_id = cur.lastrowid
+        for q in questions:
+            cur.execute("INSERT INTO quiz_questions (quiz_id, question, option_a, option_b, option_c, option_d, correct_option) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                        (quiz_id, q.get('question'), q.get('a'), q.get('b'), q.get('c'), q.get('d'), q.get('correct')))
+        conn.commit()
+        return jsonify({"success": True, "message": "Quiz Created Successfully!", "quiz_id": quiz_id})
+    except Exception as e:
+        print("Quiz Create Error:", e)
+        return jsonify({"success": False, "message": str(e)}), 500
+    finally:
+        try: conn.close()
+        except: pass
 
-# SABKO: Quiz List Dikhayega
+# EVERYONE: Show Quiz List
 @app.route('/api/quiz/list')
 def api_quiz_list():
     conn = get_db_connection()
-    cur = conn.cursor()
-    cur.execute("SELECT id, title, created_at FROM quizzes ORDER BY id DESC")
-    rows = cur.fetchall()
-    conn.close()
-    return jsonify({"success": True, "quizzes": [{"id": r[0], "title": r[1], "date": str(r[2])} for r in rows]})
+    if not conn:
+        return jsonify({"success": False, "message": "DB Connection Failed"}), 500
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT id, title, created_at FROM quizzes ORDER BY id DESC")
+        rows = cur.fetchall()
+        quizzes = []
+        for r in rows:
+            if isinstance(r, dict):
+                quizzes.append({"id": r['id'], "title": r['title'], "date": str(r['created_at'])})
+            else:
+                quizzes.append({"id": r[0], "title": r[1], "date": str(r[2])})
+        return jsonify({"success": True, "quizzes": quizzes})
+    except Exception as e:
+        print("Quiz List Error:", e)
+        return jsonify({"success": False, "message": str(e)}), 500
+    finally:
+        try: conn.close()
+        except: pass
 
-# STUDENT: Quiz ke Questions Lega - Bina Sahi Jawab ke
+# STUDENT: Get One Quiz Questions (Without Answer)
 @app.route('/api/quiz/<int:quiz_id>')
 def api_quiz_get(quiz_id):
     conn = get_db_connection()
-    cur = conn.cursor()
-    cur.execute("SELECT id, question, option_a, option_b, option_c, option_d FROM quiz_questions WHERE quiz_id=%s", (quiz_id,))
-    rows = cur.fetchall()
-    conn.close()
-    qs = [{"id": r[0], "q": r[1], "a": r[2], "b": r[3], "c": r[4], "d": r[5]} for r in rows]
-    return jsonify({"success": True, "questions": qs})
+    if not conn:
+        return jsonify({"success": False}), 500
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT id, question, option_a, option_b, option_c, option_d FROM quiz_questions WHERE quiz_id=%s", (quiz_id,))
+        rows = cur.fetchall()
+        questions = []
+        for r in rows:
+            if isinstance(r, dict):
+                questions.append({"id": r['id'], "q": r['question'], "a": r['option_a'], "b": r['option_b'], "c": r['option_c'], "d": r['option_d']})
+            else:
+                questions.append({"id": r[0], "q": r[1], "a": r[2], "b": r[3], "c": r[4], "d": r[5]})
+        return jsonify({"success": True, "questions": questions})
+    except Exception as e:
+        return jsonify({"success": False, "message": str(e)}), 500
+    finally:
+        try: conn.close()
+        except: pass
 
-# STUDENT: Quiz Submit Karega - Score Turant Milega
+# STUDENT: Submit Quiz
 @app.route('/api/quiz/submit', methods=['POST'])
 def api_quiz_submit():
     if session.get('role') != 'student':
-        return jsonify({"success": False, "message": "Only Student"}), 403
-    data = request.json
+        return jsonify({"success": False, "message": "Only Student Can Attempt"}), 403
+    data = request.get_json()
     quiz_id = data.get('quiz_id')
-    answers = data.get('answers') # {question_id: 'a'/'b'/'c'/'d'}
+    answers = data.get('answers', {})
     conn = get_db_connection()
-    cur = conn.cursor()
-    cur.execute("SELECT id, correct_option FROM quiz_questions WHERE quiz_id=%s", (quiz_id,))
-    rows = cur.fetchall()
-    score = 0
-    total = len(rows)
-    for qid, correct in rows:
-        if answers.get(str(qid)) == correct:
-            score += 1
-    cur.execute("INSERT INTO quiz_attempts (quiz_id, student_id, score, total) VALUES (%s,%s,%s,%s)", (quiz_id, session.get('user_id'), score, total))
-    conn.commit()
-    conn.close()
-    return jsonify({"success": True, "score": score, "total": total, "message": f"Tumhara Score: {score}/{total}"})
+    if not conn:
+        return jsonify({"success": False}), 500
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT id, correct_option FROM quiz_questions WHERE quiz_id=%s", (quiz_id,))
+        rows = cur.fetchall()
+        score = 0
+        total = len(rows)
+        for r in rows:
+            qid = r['id'] if isinstance(r, dict) else r[0]
+            correct = r['correct_option'] if isinstance(r, dict) else r[1]
+            if str(answers.get(str(qid))) == str(correct) or str(answers.get(qid)) == str(correct):
+                score += 1
+        cur.execute("INSERT INTO quiz_attempts (quiz_id, student_id, score, total) VALUES (%s,%s,%s,%s)", (quiz_id, session.get('user_id'), score, total))
+        conn.commit()
+        return jsonify({"success": True, "score": score, "total": total})
+    except Exception as e:
+        print("Quiz Submit Error:", e)
+        return jsonify({"success": False, "message": str(e)}), 500
+    finally:
+        try: conn.close()
+        except: pass
 
 # TEACHER: Who Scored How Much
 @app.route('/api/quiz/results/<int:quiz_id>')
@@ -1146,15 +1195,46 @@ def api_quiz_results(quiz_id):
         cur = conn.cursor()
         cur.execute("SELECT u.name, qa.score, qa.total, qa.attempted_at FROM quiz_attempts qa JOIN users u ON qa.student_id=u.id WHERE qa.quiz_id=%s ORDER BY qa.score DESC", (quiz_id,))
         rows = cur.fetchall()
-        return jsonify({"success": True, "results": [{"name": r[0], "score": r[1], "total": r[2], "date": str(r[3])} for r in rows]})
+        results = []
+        for r in rows:
+            if isinstance(r, dict):
+                results.append({"name": r['name'], "score": r['score'], "total": r['total'], "date": str(r['attempted_at'])})
+            else:
+                results.append({"name": r[0], "score": r[1], "total": r[2], "date": str(r[3])})
+        return jsonify({"success": True, "results": results})
     except Exception as e:
         print("Quiz Results Error:", e)
         return jsonify({"success": False, "message": str(e)}), 500
     finally:
-        try:
-            conn.close()
-        except:
-            pass
+        try: conn.close()
+        except: pass
+
+# LIVE DATA - For Dashboard
+@app.route('/api/live_data')
+def api_live_data():
+    conn = get_db_connection()
+    if not conn:
+        return jsonify({"success": False}), 500
+    try:
+        lab_id = request.args.get('lab_id', 1)
+        cur = conn.cursor()
+        cur.execute("SELECT temp, hum, created_at FROM esp_data WHERE lab_id=%s ORDER BY id DESC LIMIT 1", (lab_id,))
+        row = cur.fetchone()
+        if not row:
+            return jsonify({"success": False, "message": "No ESP Data Yet"})
+        if isinstance(row, dict):
+            return jsonify({"success": True, "temp": row['temp'], "hum": row['hum'], "time": str(row['created_at'])})
+        else:
+            return jsonify({"success": True, "temp": row[0], "hum": row[1], "time": str(row[2])})
+    except Exception as e:
+        print("Live Data Error:", e)
+        return jsonify({"success": False, "message": str(e)}), 500
+    finally:
+        try: conn.close()
+        except: pass
+
+# ================= QUIZ API - END =================
+
 
 
 if __name__ == '__main__':
