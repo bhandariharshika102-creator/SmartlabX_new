@@ -1234,6 +1234,21 @@ def api_live_data():
         except: pass
 
 # ================= QUIZ API - END =================
+# ... tumhara purana code ...
+
+# YAHAN PASTE KARO - Naya Student Branch Route
+@app.route('/student/branches')
+def student_branches():
+    if session.get('role') != 'student':
+        return redirect('/login')
+    return render_template('student_branches.html')
+
+@app.route('/student/labs')
+def student_labs():
+    if session.get('role') != 'student':
+        return redirect('/login')
+    return render_template('student_labs.html')
+
 
 
 
