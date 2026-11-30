@@ -157,7 +157,9 @@ def login_api():
     session["user_role"]=str(user["role"]).lower(); session["role"]=str(user["role"]).lower()
     session["branch_id"]=user.get("branch_id")
     return jsonify({"success": True, "message": "Login success", "redirect": url_for("dashboard_page")})
-
+@app.route('/uploads/<filename>')
+def serve_uploaded_file(filename):
+    return send_from_directory(UPLOAD_FOLDER, filename)
 # ============ FORGOT PASSWORD - FINAL FIX - OTP TO EMAIL ============
 
 
