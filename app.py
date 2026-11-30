@@ -1041,64 +1041,76 @@ def api_assignment_submissions(aid):
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
     try:
-        # 1. Who submitted?
-        cur.execute("SELECT student_id FROM assignment_answers WHERE assignment_id = %s UNION SELECT student_id FROM assignment_submissions2 WHERE assignment_id = %s", (aid, aid))
-        ids = [r['student_id'] for r in cur.fetchall()]
-        print(f"SUBMITTED IDS FOR {aid}: {ids}")
+        # Check ALL 3 tables - old file system + new paper system
+        ids = set()
+        for tbl in ['assignment_answers', 'assignment_submissions2', 'assignment_submissions']:
+            try:
+                cur.execute(f"SELECT student_id FROM {tbl} WHERE assignment_id = %s", (aid,))
+                for r in cur.fetchall():
+                    ids.add(r['student_id'])
+            except Exception as e:
+                print(f"TABLE {tbl} SKIP: {e}")
+                conn.rollback()
+        print(f"SUBMITTED IDS FOR {aid} FROM ALL TABLES: {list(ids)}")
         if not ids:
             return jsonify([])
 
-        # 2. Check what columns exist in users table - so we never crash
+        # Get names
         cur.execute("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='users'")
         cols = [r['COLUMN_NAME'] for r in cur.fetchall()]
-        print(f"USERS COLUMNS: {cols}")
-
-        # Pick first available name column
         name_col = None
         for c in ['name', 'username', 'user_name', 'full_name', 'student_name']:
             if c in cols:
                 name_col = c
                 break
 
-        format_strings = ','.join(['%s'] * len(ids))
+        ids = list(ids)
+        fmt = ','.join(['%s'] * len(ids))
         if name_col:
-            cur.execute(f"SELECT id as student_id, {name_col} as student_name, email FROM users WHERE id IN ({format_strings})", tuple(ids))
+            cur.execute(f"SELECT id as student_id, {name_col} as student_name, email FROM users WHERE id IN ({fmt})", tuple(ids))
         else:
-            cur.execute(f"SELECT id as student_id, email as student_name, email FROM users WHERE id IN ({format_strings})", tuple(ids))
-
+            cur.execute(f"SELECT id as student_id, email as student_name, email FROM users WHERE id IN ({fmt})", tuple(ids))
         students = cur.fetchall()
-        # If name is empty, use email
         for s in students:
             if not s.get('student_name'):
                 s['student_name'] = s.get('email') or f"Student {s['student_id']}"
-            # Get total
-            cur.execute("SELECT total FROM assignment_submissions2 WHERE assignment_id=%s AND student_id=%s LIMIT 1", (aid, s['student_id']))
-            t = cur.fetchone()
-            s['total'] = t['total'] if t else None
-
+            try:
+                cur.execute("SELECT total FROM assignment_submissions2 WHERE assignment_id=%s AND student_id=%s LIMIT 1", (aid, s['student_id']))
+                t = cur.fetchone()
+                s['total'] = t['total'] if t else None
+            except:
+                s['total'] = None
         print(f"FINAL STUDENTS: {students}")
         return jsonify(students)
-
     except Exception as e:
         print("SUBMISSIONS ERROR:", e)
         import traceback; traceback.print_exc()
         return jsonify([]), 500
     finally:
         conn.close()
-# ================= 7. TEACHER - Check one student's answers =================
+
 @app.route('/api/assignment/check/<int:aid>/<int:sid>')
 def api_assignment_check(aid, sid):
     if session.get('role') not in ['teacher', 'admin']:
         return jsonify([]), 403
     conn = get_db_connection()
     cur = conn.cursor(dictionary=True)
-    cur.execute("""SELECT q.id as question_id, q.question, q.marks, a.answer, a.obtained
-        FROM assignment_questions q
-        LEFT JOIN assignment_answers a ON a.question_id = q.id AND a.student_id = %s
-        WHERE q.assignment_id = %s ORDER BY q.id""", (sid, aid))
-    rows = cur.fetchall()
-    conn.close()
-    return jsonify(rows)
+    try:
+        # New paper system - typed answers
+        cur.execute("""SELECT q.id as question_id, q.question, q.marks, a.answer, a.obtained
+            FROM assignment_questions q
+            LEFT JOIN assignment_answers a ON a.question_id = q.id AND a.student_id = %s
+            WHERE q.assignment_id = %s ORDER BY q.id""", (sid, aid))
+        rows = cur.fetchall()
+        # If no questions (old file system), show file info
+        if not rows:
+            cur.execute("SELECT file_name, feedback, marks FROM assignment_submissions WHERE assignment_id=%s AND student_id=%s LIMIT 1", (aid, sid))
+            old = cur.fetchone()
+            if old:
+                rows = [{"question_id": 0, "question": "File Submission (Old System)", "marks": 100, "answer": f"File: {old.get('file_name') or 'No file'}", "obtained": old.get('marks')}]
+        return jsonify(rows)
+    finally:
+        conn.close()
 
 # ================= 8. TEACHER - Give marks question-wise, Total auto =================
 @app.route('/api/assignment/grade', methods=['POST'])
