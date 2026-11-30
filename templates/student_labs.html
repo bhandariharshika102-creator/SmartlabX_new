@@ -22,36 +22,25 @@ body { background:#eef0ff; }
 </style>
 </head>
 <body>
-<div class="topbar"><b>SmartLabX</b><div><a href="/student/branches">Branches</a><a href="/logout">Logout</a></div></div>
+<div class="topbar"><b>SmartLabX</b><div><a href="/branches">Branches</a><a href="/logout">Logout</a></div></div>
 <div class="main">
-  <a class="back" href="/student/branches">← Back to Branches</a>
-  <h1 id="title">Laboratories</h1>
+  <a class="back" href="/branches">← Back to Branches</a>
+  <h1>{{ branch_name }} Laboratories</h1>
   <p class="sub">Select a laboratory to view its equipment.</p>
-  <div class="grid" id="labGrid">Loading Labs...</div>
+  <div class="grid">
+    {% if labs %}
+      {% for l in labs %}
+      <div class="card">
+        <div class="icon-circle">🧪</div>
+        <h3>{{ l.lab_name if l.lab_name else l.name }}</h3>
+        <span>Branch: {{ branch_name }}</span><br>
+        <a class="btn-open" href="/lab/{{ l.id }}">View Equipment →</a>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p>No Labs Found</p>
+    {% endif %}
+  </div>
 </div>
-<script>
-const params = new URLSearchParams(location.search);
-const branch_id = params.get('branch_id');
-const branchName = params.get('branch') || 'Branch';
-document.getElementById('title').innerText = branchName + ' Laboratories';
-async function loadLabs(){
-  let res = await fetch('/api/labs?branch_id=' + branch_id);
-  let data = await res.json();
-  let list = data.labs || data.data || data;
-  let grid = document.getElementById('labGrid');
-  if(!list || list.length==0){ grid.innerHTML='<p>No Labs Found</p>'; return; }
-  grid.innerHTML = list.map(l=>{
-    let id = l.id || l.lab_id;
-    let name = l.name || l.lab_name;
-    return `<div class="card">
-      <div class="icon-circle">🧪</div>
-      <h3>${name}</h3>
-      <span>Branch: ${branchName}</span><br>
-      <a class="btn-open" href="/student/equipment?lab_id=${id}">View Equipment →</a>
-    </div>`;
-  }).join('');
-}
-loadLabs();
-</script>
 </body>
 </html>
