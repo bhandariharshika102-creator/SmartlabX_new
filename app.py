@@ -270,7 +270,7 @@ def branches_page():
     if not login_required(): return redirect(url_for("login_page"))
     conn = get_db_connection(); cur = conn.cursor(dictionary=True)
     try:
-        cur.execute("SELECT b.*, (SELECT COUNT(*) FROM labs l WHERE l.branch_id=b.id) as lab_count FROM branches b ORDER BY b.id")
+cur.execute("SELECT b.id, b.branch_name as name, b.branch_code as code, b.branch_name as description, (SELECT COUNT(*) FROM labs l WHERE l.branch_id=b.id) as lab_count FROM branches b ORDER BY b.id")
         branches = cur.fetchall()
     except: branches = []
     conn.close()
@@ -1212,7 +1212,74 @@ def student_labs():
     return render_template('student_labs.html')
 
 
+# ===== MISSING LABS ROUTES - YAHI NOT FOUND KI WAJAH THI =====
+@app.route("/all-labs")
+def labs_home():
+    if not login_required(): return redirect(url_for("login_page"))
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    try: cur.execute("SELECT *, lab_name as name FROM labs ORDER BY id DESC"); labs = cur.fetchall()
+    except: labs = []
+    conn.close()
+    return render_template("all_labs.html", labs=labs, user_name=session.get("user_name"))
 
+@app.route("/labs")
+@app.route("/labs/<branch_id>")
+@app.route("/branch/<branch_id>")
+@app.route("/branches/<branch_id>")
+def labs(branch_id=None):
+    if not login_required():
+        return redirect(url_for("login_page"))
+    role = session.get('role') or session.get('user_role')
+    user_branch = session.get('branch_id')
+    user_branch_id = str(user_branch) if user_branch else ""
+
+    # STUDENT / TEACHER apni branch se bahar nahi ja sakta
+    if role in ['student', 'teacher']:
+        if not branch_id:
+            branch_id = user_branch_id
+        if str(branch_id) != user_branch_id:
+            return f"<h3>Access Denied</h3><a href='/labs/{user_branch}'>Go to My Branch</a>", 403
+
+    labs_list = []
+    branch_name = f"Branch {branch_id}"
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(dictionary=True)
+        if branch_id:
+            cur.execute("SELECT *, lab_name as name FROM labs WHERE branch_id = %s", (branch_id,))
+            labs_list = cur.fetchall()
+            # Branch ka naam alag se lao
+            cur.execute("SELECT branch_name FROM branches WHERE id=%s", (branch_id,))
+            brow = cur.fetchone()
+            if brow: branch_name = brow.get('branch_name')
+        else:
+            cur.execute("SELECT *, lab_name as name FROM labs")
+            labs_list = cur.fetchall()
+        conn.close()
+    except Exception as e:
+        print("LABS ERROR:", e)
+        pass
+
+    can_add_delete = (role == 'admin') or (role == 'teacher' and str(branch_id) == user_branch_id)
+
+    if role == 'student':
+        return render_template("student_labs.html", labs=labs_list, branch_id=branch_id, branch_name=branch_name, lab_count=len(labs_list), role=role, user_branch=user_branch)
+
+    return render_template("labs.html", labs=labs_list, branch_id=branch_id, branch_name=branch_name, lab_count=len(labs_list), can_add_delete=can_add_delete, role=role, user_branch=user_branch)
+
+@app.route("/lab/<int:lab_id>")
+@app.route("/equipment/<int:lab_id>")
+@app.route("/lab-equipment/<int:lab_id>")
+def lab_equipment_page(lab_id):
+    if not login_required(): return redirect(url_for("login_page"))
+    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
+    cur.execute("SELECT * FROM labs WHERE id=%s", (lab_id,)); lab = cur.fetchone()
+    if not lab: conn.close(); return f"Lab {lab_id} not found", 404
+    if is_student() and str(lab['branch_id']) != str(session.get('branch_id')):
+        conn.close(); flash("This lab is not from your branch!", "error")
+        return redirect(url_for('labs', branch_id=session.get('branch_id')))
+    cur.execute("SELECT * FROM equipment WHERE lab_id=%s ORDER BY id", (lab_id,)); equipments = cur.fetchall(); conn.close()
+    return render_template("lab_equipment.html", lab=lab, equipments=equipments, equipment=equipments, is_admin=is_admin(), is_teacher=is_teacher(), is_student=is_student())
 
 if __name__ == '__main__':
     app.run(debug=True)
