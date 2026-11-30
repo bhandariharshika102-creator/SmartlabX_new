@@ -60,7 +60,7 @@ async function loadQuizzes(){
   data.quizzes.forEach(q=>{
     html+=`<div class="quiz-item"><b>${q.title}</b><button onclick="startQuiz(${q.id},'${q.title}')">Attempt Quiz</button></div>`;
   });
-  document.getElementById('quizList').innerHTML = html || 'Abhi koi Quiz nahi hai. Teacher ke banane ka wait karo.';
+  document.getElementById('quizList').innerHTML = html || no quiz.';
 }
 async function startQuiz(id,title){
   currentQuizId=id;
