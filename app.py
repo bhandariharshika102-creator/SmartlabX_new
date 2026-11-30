@@ -1136,29 +1136,25 @@ def api_quiz_submit():
     conn.close()
     return jsonify({"success": True, "score": score, "total": total, "message": f"Tumhara Score: {score}/{total}"})
 
-# TEACHER: Kis Student ne Kitna Score Kiya
+# TEACHER: Who Scored How Much
 @app.route('/api/quiz/results/<int:quiz_id>')
 def api_quiz_results(quiz_id):
     conn = get_db_connection()
-    cur = conn.cursor()
-    cur.execute("SELECT u.name, qa.score, qa.total, qa.attempted_at FROM quiz_attempts qa JOIN users u ON qa.student_id=u.id WHERE qa.quiz_id=%s ORDER BY qa.score DESC", (quiz_id,))
-    rows = cur.fetchall()
-    conn.close()
-    return jsonify({"success": True, "results": [{"name": r[0], "score": r[1], "total": r[2], "date": str(r[3])} for r in rows]})    try:
-        cur.execute("""
-            SELECT s.id, s.student_id, u.name as student_name, s.file_name, s.status, s.marks, s.feedback,
-                   a.title as assignment_title, a.id as assignment_id
-            FROM assignment_submissions s
-            LEFT JOIN user u ON u.id = s.student_id
-            LEFT JOIN assignments a ON a.id = s.assignment_id
-            ORDER BY s.id DESC
-        """)
-        data = cur.fetchall()
+    if not conn:
+        return jsonify({"success": False, "message": "DB Connection Failed"}), 500
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT u.name, qa.score, qa.total, qa.attempted_at FROM quiz_attempts qa JOIN users u ON qa.student_id=u.id WHERE qa.quiz_id=%s ORDER BY qa.score DESC", (quiz_id,))
+        rows = cur.fetchall()
+        return jsonify({"success": True, "results": [{"name": r[0], "score": r[1], "total": r[2], "date": str(r[3])} for r in rows]})
     except Exception as e:
-        print("SUBMISSIONS ERROR:", e)
-        data = []
-    conn.close()
-    return jsonify({'success': True, 'data': data})
+        print("Quiz Results Error:", e)
+        return jsonify({"success": False, "message": str(e)}), 500
+    finally:
+        try:
+            conn.close()
+        except:
+            pass
 
 
 if __name__ == '__main__':
