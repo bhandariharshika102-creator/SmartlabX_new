@@ -157,13 +157,14 @@ def login_api():
     session["user_role"]=str(user["role"]).lower(); session["role"]=str(user["role"]).lower()
     session["branch_id"]=user.get("branch_id")
     return jsonify({"success": True, "message": "Login success", "redirect": url_for("dashboard_page")})
-
+@app.route('/static/uploads/<filename>')
 @app.route('/uploads/<filename>')
+@app.route('/static/uploads/<filename>')
 def serve_uploaded_file(filename):
     full_path = os.path.join(UPLOAD_FOLDER, filename)
-    print("MANGI GAYI FILE:", full_path, "HAI KYA?", os.path.exists(full_path))
+    print("file :", full_path, "is available?", os.path.exists(full_path))
     if not os.path.exists(full_path):
-        return "File Render se delete ho gayi hai. Student se dobara upload karwao!", 404
+        return "file deleted from render upload from student again", 404
     return send_from_directory(UPLOAD_FOLDER, filename)
 # ============ FORGOT PASSWORD - FINAL FIX - OTP TO EMAIL ============
 
