@@ -3,49 +3,146 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Explore Your Branches - SmartLabX</title>
+<title>Student Dashboard - SmartLabX</title>
 <style>
 * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI', Arial, sans-serif; }
 body { background:#eef0ff; }
 .topbar { background: linear-gradient(90deg, #6d5df6, #8a7cff); color:white; padding:14px 28px; display:flex; justify-content:space-between; align-items:center; }
 .topbar b { font-size:19px; }
 .topbar a { color:white; text-decoration:none; margin-left:22px; font-size:14px; }
-.main { max-width:1150px; margin:0 auto; padding:35px 20px; text-align:center; }
-.main h1 { font-size:30px; color:#1a1a1a; }
-.main p.sub { color:#7a7a7a; font-size:14px; margin:8px 0 35px; }
+.main { max-width:1150px; margin:0 auto; padding:30px 20px; }
+.main h1 { font-size:28px; color:#1a1a1a; }
+.main p.sub { color:#7a7a7a; font-size:14px; margin:8px 0 25px; }
+.stats { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:16px; margin-bottom:25px; }
+.stat { background:white; border-radius:16px; padding:20px; box-shadow:0 4px 18px rgba(0,0,0,0.06); }
+.stat b { font-size:26px; display:block; }
+.stat span { color:#888; font-size:13px; }
+.card { background:white; border-radius:18px; padding:28px; box-shadow:0 4px 18px rgba(0,0,0,0.06); margin-bottom:22px; }
+.card h2 { font-size:21px; margin-bottom:5px; }
+.card p.desc { color:#888; font-size:13px; margin-bottom:18px; }
 .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(205px, 1fr)); gap:20px; text-align:center; }
-.card { background:white; border-radius:18px; padding:28px 15px 22px; box-shadow:0 4px 18px rgba(0,0,0,0.06); }
+.branch-card { background:white; border-radius:18px; padding:28px 15px 22px; box-shadow:0 4px 18px rgba(0,0,0,0.06); text-align:center; }
 .icon-circle { width:58px; height:58px; background:#e9e7ff; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:29px; margin:0 auto 12px; }
 .code-badge { background:#f0f0f0; color:#666; font-size:11px; font-weight:600; padding:4px 10px; border-radius:20px; display:inline-block; }
-.card h3 { font-size:15.5px; margin:12px 0 6px; color:#222; line-height:1.3; }
-.card span.desc { font-size:12.5px; color:#999; line-height:1.4; display:block; min-height:32px; }
-.btn-open { display:inline-block; margin-top:16px; background:linear-gradient(90deg, #6d5df6, #8a7cff); color:white; padding:9px 20px; border-radius:9px; text-decoration:none; font-size:13px; font-weight:600; }
+.btn-open { display:inline-block; margin-top:16px; background:linear-gradient(90deg, #6d5df6, #8a7cff); color:white; padding:9px 20px; border-radius:9px; text-decoration:none; font-size:13px; font-weight:600; border:none; cursor:pointer; }
+.assign-item { border:1px solid #eee; padding:18px; border-radius:14px; margin:12px 0; }
+.assign-item b { font-size:16px; }
+.assign-item small { color:#888; }
+.timer { background:#fff1f1; color:#e11d48; padding:10px; border-radius:10px; text-align:center; font-weight:800; margin-top:10px; display:none; }
+input[type=file] { width:100%; padding:10px; border:1.5px dashed #ccc; border-radius:10px; margin-top:10px; }
+.btn-submit { background:#16a34a; color:white; padding:10px 20px; border:none; border-radius:8px; font-weight:600; cursor:pointer; margin-top:10px; }
 </style>
 </head>
 <body>
 <div class="topbar">
   <b>SmartLabX</b>
-  <div><a href="/student/dashboard">Dashboard</a><a href="/branches">Branches</a><a href="/logout">Logout</a></div>
+  <div><a href="/dashboard">Dashboard</a><a href="/branches">Branches</a><a href="/quiz">Quiz</a><a href="/logout">Logout</a></div>
 </div>
+
 <div class="main">
-  <h1>Explore Your Branches</h1>
-  <p class="sub">Select your department to explore its laboratories and manage laboratory equipment.</p>
-  <div class="grid">
-    {% if branches %}
-      {% for b in branches %}
-      <div class="card">
-        <div class="icon-circle">🏫</div>
-        <span class="code-badge">{{ b.code if b.code else b.name[:3]|upper }}</span>
-        <h3>{{ b.name }}</h3>
-        <span class="desc">{{ b.description if b.description else b.name + ' laboratories' }}</span>
-        <p style="font-size:12px;color:#999;margin-top:6px;">{{ b.lab_count if b.lab_count is defined else '' }} Labs</p>
-        <a class="btn-open" href="/labs/{{ b.id }}">Open Branch →</a>
-      </div>
-      {% endfor %}
-    {% else %}
-      <p>No Branches Found - Database me branch nahi hai</p>
-    {% endif %}
+  <h1>Welcome, {{ user_name or 'Student' }} 👋</h1>
+  <p class="sub">Explore your branches, attempt assignments and quizzes.</p>
+
+  <div class="stats">
+    <div class="stat"><b id="total_assign">-</b><span>Total Assignments</span></div>
+    <div class="stat"><b id="total_quiz">-</b><span>Available Quizzes</span></div>
+    <div class="stat"><b id="total_branches">-</b><span>My Branches</span></div>
+    <div class="stat"><b>Student</b><span>Your Role</span></div>
   </div>
+
+  <!-- ===== MY ASSIGNMENTS - TIMER WALA ===== -->
+  <div class="card">
+    <h2>My Assignments</h2>
+    <p class="desc">Click Open & Start Timer. Timer will start when you open the assignment. Submit before time ends.</p>
+    <div id="assign_list">Loading assignments...</div>
+  </div>
+
+  <!-- ===== MY BRANCHES - SAME DESIGN AS YOU SENT ===== -->
+  <div class="card">
+    <h2>Explore Your Branches</h2>
+    <p class="desc">Select your department to explore its laboratories and manage laboratory equipment.</p>
+    <div class="grid">
+      {% if branches %}
+        {% for b in branches %}
+        <div class="branch-card">
+          <div class="icon-circle">🏫</div>
+          <span class="code-badge">{{ b.code if b.code else b.name[:3]|upper }}</span>
+          <h3 style="font-size:15.5px;margin:12px 0 6px;color:#222">{{ b.name }}</h3>
+          <span style="font-size:12.5px;color:#999;display:block;min-height:32px">{{ b.description if b.description else b.name + ' laboratories' }}</span>
+          <p style="font-size:12px;color:#999;margin-top:6px;">{{ b.lab_count if b.lab_count is defined else '' }} Labs</p>
+          <a class="btn-open" href="/labs/{{ b.id }}">Open Branch →</a>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p>No Branches Found</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ===== QUIZZES ===== -->
+  <div class="card">
+    <h2>Available Quizzes</h2>
+    <p class="desc">Attempt quizzes assigned by your teacher.</p>
+    <div id="quiz_list">Loading quizzes...</div>
+    <a class="btn-open" href="/quiz">View All Quizzes →</a>
+  </div>
+
 </div>
+
+<script>
+let timerInterval = null;
+async function loadAssignments(){
+  try{
+    let r = await fetch('/api/assignments/list'); let list = await r.json();
+    document.getElementById('total_assign').innerText = list.length;
+    let h = '';
+    list.forEach(a=>{
+      h += `<div class="assign-item">
+        <b>${a.title}</b><br>
+        <small>${a.subject||'General'} | Marks: ${a.total_marks||100} | Time Limit: ${a.time_limit||30} Minutes | Due: ${a.due_date||a.due||'No due date'}</small>
+        <p style="margin:8px 0;color:#555;font-size:14px">${a.description||''}</p>
+        <button class="btn-open" onclick="openAssign(${a.id}, ${a.time_limit||30})">Open & Start Timer</button>
+        <div class="timer" id="timer-${a.id}"></div>
+        <div id="submit-${a.id}" style="display:none">
+          <input type="file" id="file-${a.id}">
+          <button class="btn-submit" onclick="submitAssign(${a.id})">Submit Assignment</button>
+        </div>
+      </div>`;
+    });
+    document.getElementById('assign_list').innerHTML = h || 'No Assignments Yet. Please wait for your teacher to publish.';
+  }catch(e){ document.getElementById('assign_list').innerHTML = 'Failed to load assignments'; }
+}
+async function openAssign(id, mins){
+  await fetch('/api/assignment/start/'+id,{method:'POST'});
+  document.getElementById('submit-'+id).style.display='block';
+  let timerEl = document.getElementById('timer-'+id);
+  timerEl.style.display='block';
+  let left = mins*60;
+  clearInterval(timerInterval);
+  timerInterval = setInterval(()=>{
+    left--;
+    let m = Math.floor(left/60), s = left%60;
+    timerEl.innerText = `Time Left: ${m}:${s<10?'0':''}${s}`;
+    if(left<=0){ clearInterval(timerInterval); alert('Time Over! Assignment Closed.'); document.getElementById('submit-'+id).style.display='none'; }
+  },1000);
+}
+async function submitAssign(id){
+  let fileInput = document.getElementById('file-'+id);
+  if(!fileInput.files[0]){ alert('Please select file first'); return; }
+  let fd = new FormData(); fd.append('assignment_id', id); fd.append('file', fileInput.files[0]);
+  let r = await fetch('/api/assignment/submit-timed',{method:'POST',body:fd}); let j = await r.json();
+  alert(j.message);
+  if(j.success){ clearInterval(timerInterval); location.reload(); }
+}
+async function loadQuiz(){
+  try{
+    let r = await fetch('/api/quiz/list'); let list = await r.json();
+    document.getElementById('total_quiz').innerText = list.length || 0;
+    document.getElementById('quiz_list').innerHTML = list.length ? list.map(q=>`<p style="padding:10px;border:1px solid #eee;border-radius:10px;margin:6px 0"><b>${q.title}</b> - ${q.subject||''}</p>`).join('') : 'No Quizzes Available';
+  }catch(e){ document.getElementById('quiz_list').innerHTML = 'No Quizzes Available'; }
+}
+document.getElementById('total_branches').innerText = document.querySelectorAll('.branch-card').length;
+loadAssignments(); loadQuiz();
+</script>
 </body>
 </html>
