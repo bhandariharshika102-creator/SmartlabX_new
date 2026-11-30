@@ -2,7 +2,7 @@ import os
 import pymysql
 import cloudinary
 import smtplib
-
+import time
 import random
 import urllib.request, json, threading
 
@@ -926,7 +926,7 @@ def api_assignment_submit():
     if not file or file.filename == '':
         return jsonify({"success": False, "message": "Please select a File or Screenshot"}), 400
 
-  import time
+
   filename = str(int(time.time())) + "_" + secure_filename(file.filename)
     # FIX: Folder pakka banao, phir save karo
     os.makedirs(UPLOAD_FOLDER, exist_ok=True)
