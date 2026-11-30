@@ -1009,42 +1009,31 @@ def api_assignment_submit_paper():
     answers = data.get('answers', [])
     student_id = session.get('user_id')
     print(f"SUBMIT ATTEMPT: student={student_id} assignment={aid} answers={len(answers)}")
-
     if not aid or not answers:
         return jsonify({"success": False, "message": "No answers to submit"}), 400
-
     conn = get_db_connection()
     cur = conn.cursor()
     try:
-        # 1. Table hai ya nahi - nahi hai to banao, warna insert fail hoga
         cur.execute("""CREATE TABLE IF NOT EXISTS assignment_answers (
             id INT AUTO_INCREMENT PRIMARY KEY,
             assignment_id INT,
             question_id INT,
             student_id INT,
             answer TEXT,
-            obtained INT DEFAULT NULL,
-            submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            obtained INT DEFAULT NULL
         )""")
         cur.execute("""CREATE TABLE IF NOT EXISTS assignment_submissions2 (
             id INT AUTO_INCREMENT PRIMARY KEY,
             assignment_id INT,
             student_id INT,
-            total INT DEFAULT NULL,
-            submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE KEY uniq_sub (assignment_id, student_id)
+            total INT DEFAULT NULL
         )""")
         conn.commit()
-
-        # 2. Purana submit delete karo - taaki duplicate na ho
         cur.execute("DELETE FROM assignment_answers WHERE assignment_id=%s AND student_id=%s", (aid, student_id))
-        # 3. Har answer save karo
         for ans in answers:
-            qid = ans.get('question_id')
-            txt = ans.get('answer', '')
-            cur.execute("INSERT INTO assignment_answers (assignment_id, question_id, student_id, answer) VALUES (%s,%s,%s,%s)", (aid, qid, student_id, txt))
-        # 4. Submissions2 me bhi entry - taaki Teacher ko naam dikhe
-        cur.execute("INSERT INTO assignment_submissions2 (assignment_id, student_id) VALUES (%s,%s) ON DUPLICATE KEY UPDATE submitted_at=NOW()", (aid, student_id))
+            cur.execute("INSERT INTO assignment_answers (assignment_id, question_id, student_id, answer) VALUES (%s,%s,%s,%s)", (aid, ans.get('question_id'), student_id, ans.get('answer','')))
+        cur.execute("DELETE FROM assignment_submissions2 WHERE assignment_id=%s AND student_id=%s", (aid, student_id))
+        cur.execute("INSERT INTO assignment_submissions2 (assignment_id, student_id) VALUES (%s,%s)", (aid, student_id))
         conn.commit()
         print(f"SUBMIT SAVED: student={student_id} assignment={aid}")
         return jsonify({"success": True, "message": "Assignment Submitted Successfully!"})
@@ -1055,7 +1044,6 @@ def api_assignment_submit_paper():
         return jsonify({"success": False, "message": f"Submit Failed: {str(e)}"}), 500
     finally:
         conn.close()
-
 # ================= 6. TEACHER - Who submitted? =================
 @app.route('/api/assignment/submissions/<int:aid>')
 def api_assignment_submissions(aid):
