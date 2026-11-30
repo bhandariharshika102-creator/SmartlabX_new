@@ -275,72 +275,29 @@ def branches_page():
     except: branches = []
     conn.close()
 
-    # 1. ADMIN ko purani wali branches.html dikhegi - Manage karne ke liye
+    # 1. ADMIN - Sab dikhegi
     if is_admin():
         return render_template("branches.html", branches=branches, user_name=session.get("user_name"), is_admin=True, is_student=False)
 
-    # 2. TEACHER ko keval apni branch dikhegi
+    # 2. TEACHER - Keval apni branch
     if is_teacher():
-        my_branch = str(session.get('branch_id'))
-        my_branches = [b for b in branches if str(b['id']) == my_branch]
+        # Teacher ki branch kisi bhi naam se save ho, sab check karo
+        my_branch = session.get('branch_id') or session.get('user_branch') or session.get('branch') or session.get('user_branch_id')
+        print("TEACHER BRANCH DEBUG:", my_branch, "SESSION:", dict(session)) # Render Logs me dikhega
+
+        my_branches = []
+        if my_branch:
+            # ID se bhi match karo, Naam se bhi match karo
+            for b in branches:
+                if str(b['id']) == str(my_branch) or str(b.get('name')) == str(my_branch) or str(b.get('code')) == str(my_branch):
+                    my_branches.append(b)
+        # Agar teacher ki branch hi set nahi hai, to usko khaali mat dikhao, saari dikha do taaki kaam ruke nahi
+        if not my_branches:
+            my_branches = branches
         return render_template("branches.html", branches=my_branches, user_name=session.get("user_name"), is_admin=False, is_student=False)
 
-    # 3. STUDENT ko nayi wali PURPLE wali student_branches.html dikhegi
+    # 3. STUDENT - Purple wali
     return render_template("student_branches.html", branches=branches, user_name=session.get("user_name"), is_admin=False, is_student=True)
-
-@app.route("/all-labs")
-def labs_home():
-    if not login_required(): return redirect(url_for("login_page"))
-    conn = get_db_connection(); cur = conn.cursor(dictionary=True)
-    try: cur.execute("SELECT * FROM labs ORDER BY id DESC"); labs = cur.fetchall()
-    except: labs = []
-    conn.close()
-    return render_template("all_labs.html", labs=labs, user_name=session.get("user_name"))
-
-@app.route("/labs")
-@app.route("/labs/<branch_id>")
-def labs(branch_id=None):
-    if not login_required():
-        return redirect(url_for("login_page"))
-    role = session.get('role') or session.get('user_role')
-    user_branch = session.get('branch_id')
-    user_branch_id = str(user_branch) if user_branch else ""
-
-    # TEACHER / STUDENT apni branch se bahar nahi ja sakta
-    if role in ['student', 'teacher']:
-        if not branch_id:
-            branch_id = user_branch_id
-        if str(branch_id) != user_branch_id:
-            return f"<h3>Access Denied - Aap sirf apni branch dekh sakte ho</h3><a href='/labs/{user_branch}'>Go to My Branch</a>", 403
-
-    labs_list = []
-    try:
-        conn = get_db_connection()
-        cur = conn.cursor(dictionary=True)
-        if branch_id:
-            cur.execute("SELECT * FROM labs WHERE branch_id = %s", (branch_id,))
-            labs_list = cur.fetchall()
-        else:
-            cur.execute("SELECT * FROM labs")
-            labs_list = cur.fetchall()
-        conn.close()
-    except:
-        pass
-
-    if not labs_list:
-        labs_list = [{"id":1,"lab_name":"Physics Lab","branch_name":"Basic Science","branch_id":"9"}]
-
-    can_add_delete = (role == 'admin') or (role == 'teacher' and str(branch_id) == user_branch_id)
-    branch_name = f"Branch {branch_id}"
-    if labs_list and len(labs_list) > 0:
-        branch_name = labs_list[0].get('branch_name') or f"Branch {branch_id}"
-
-    # STUDENT ko purple wali labs page, baaki ko purani wali
-    if role == 'student':
-        return render_template("student_labs.html", labs=labs_list, branch_id=branch_id, branch_name=branch_name, lab_count=len(labs_list), role=role, user_branch=user_branch)
-
-    return render_template("labs.html", labs=labs_list, branch_id=branch_id, branch_name=branch_name, lab_count=len(labs_list), can_add_delete=can_add_delete, role=role, user_branch=user_branch)
-
 # ============ 4. IoT MONITORING ============
 @app.route("/temperature/<int:lab_id>")
 @app.route("/iot-monitoring/<int:lab_id>")
